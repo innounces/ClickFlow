@@ -1,0 +1,746 @@
+<Window x:Class="ClickFlow.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:controls="clr-namespace:ClickFlow.App.Controls"
+        Title="ClickFlow · 桌面自动化" Width="1240" Height="880" MinWidth="1120" MinHeight="760"
+        WindowStartupLocation="CenterScreen" Background="#F4F6FB"
+        Icon="Assets/logo.ico" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display" FontFamily="{StaticResource AppFont}" Foreground="{StaticResource TextPrimaryBrush}"
+        Closing="Window_Closing">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <Style x:Key="SidebarLinkButtonStyle" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#8FA6FF"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1F2E4A"/>
+                                <Setter Property="Foreground" Value="#C7D5FF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#26385A"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="KeycapDarkStyle" TargetType="Border">
+            <Setter Property="Background" Value="#0A1222"/>
+            <Setter Property="BorderBrush" Value="#2B3C5C"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="MinWidth" Value="34"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+        </Style>
+
+        <Style x:Key="KeycapLightStyle" TargetType="Border">
+            <Setter Property="Background" Value="#F1F5F9"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+        </Style>
+
+        <Style x:Key="KeycapGlassStyle" TargetType="Border">
+            <Setter Property="Background" Value="#33FFFFFF"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+        </Style>
+
+        <Style x:Key="KeycapDangerStyle" TargetType="Border">
+            <Setter Property="Background" Value="#14DC2626"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+        </Style>
+    </Window.Resources>
+
+    <Border Background="{StaticResource BgBrush}" BorderBrush="#D9E0EC" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="46"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- ===================== Title Bar ===================== -->
+            <Grid Grid.Row="0" Background="White">
+                <Border BorderBrush="#E7ECF4" BorderThickness="0,0,0,1"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Image Source="Assets/logo.png" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <TextBlock Text="ClickFlow" FontSize="15" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <Border Width="1" Height="14" Background="#DCE3EE" Margin="12,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="桌面自动化工作台" FontSize="12.5" Foreground="#7C8BA1" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <Border Background="#F8FAFC" BorderBrush="#E7ECF4" BorderThickness="1" CornerRadius="12" Padding="10,5" Margin="0,0,14,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="TitleStatusDot" Width="7" Height="7" Fill="#94A3B8" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TitleStatusText" Text="空闲" FontSize="12" FontWeight="SemiBold" Foreground="#64748B" Margin="6,0,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Button x:Name="MinimizeButton" Style="{StaticResource WindowButtonStyle}" Click="Minimize_Click"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="最小化">
+                            <Path Data="{StaticResource IconMinimize}" Width="12" Height="12" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                        <Button x:Name="MaximizeButton" Style="{StaticResource WindowButtonStyle}" Click="Maximize_Click"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="最大化">
+                            <Path x:Name="MaximizeIcon" Data="{StaticResource IconMaximize}" Width="12" Height="12" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                        <Button x:Name="CloseButton" Style="{StaticResource WindowCloseButtonStyle}" Click="Close_Click"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="关闭">
+                            <Path Data="{StaticResource IconClose}" Width="12" Height="12" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+
+            <!-- ===================== Body ===================== -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="236"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Sidebar -->
+                <Border Grid.Column="0" Background="#0E172A">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Margin="0,20,0,0">
+                            <TextBlock Text="工作区" FontSize="11" FontWeight="SemiBold" Foreground="#5F708D" Margin="26,0,0,8"/>
+                            <RadioButton x:Name="NavClicker" Style="{StaticResource NavRadioStyle}" GroupName="MainNav" IsChecked="True" Checked="Nav_Checked" Tag="Clicker">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconCursor}" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                    <TextBlock Text="连点器" Margin="11,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="NavRecorder" Style="{StaticResource NavRadioStyle}" GroupName="MainNav" Checked="Nav_Checked" Tag="Recorder">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconRecordRing}" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                    <TextBlock Text="录制回放" Margin="11,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
+                        </StackPanel>
+
+                        <!-- Sidebar tip card -->
+                        <StackPanel Grid.Row="1" VerticalAlignment="Bottom" Margin="18,0,18,14">
+                            <Border Background="#131F35" CornerRadius="12" Padding="14,12">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{StaticResource IconBolt}" Width="13" Height="13" Stretch="Uniform" Fill="#6E8FFF" VerticalAlignment="Center"/>
+                                        <TextBlock Text="工作流建议" FontSize="11.5" FontWeight="SemiBold" Foreground="#8EA3C2" Margin="6,0,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="SidebarTipText" Text="先录制操作，再用 F8 循环回放；按 F9 可暂停。" FontSize="11.5" Foreground="#6F82A0" TextWrapping="Wrap" LineHeight="18" Margin="0,7,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Hotkeys & settings -->
+                        <StackPanel Grid.Row="2">
+                            <Border Background="{StaticResource SidebarCardBrush}" BorderBrush="{StaticResource SidebarBorderBrush}" BorderThickness="1"
+                                    CornerRadius="14" Padding="14,12" Margin="14,0,14,10">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <Path Data="{StaticResource IconKeyboard}" Width="14" Height="14" Stretch="Uniform" Fill="#7C8BA5" VerticalAlignment="Center"/>
+                                        <TextBlock Text="全局快捷键" FontSize="11.5" FontWeight="SemiBold" Foreground="#8EA3C2" Margin="6,0,0,0"/>
+                                    </StackPanel>
+                                    <Grid Height="26">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource KeycapDarkStyle}"><TextBlock x:Name="SideHotkeyClicker" Text="F6" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#DCE6F7" HorizontalAlignment="Center"/></Border>
+                                        <TextBlock Grid.Column="1" Text="连点启停" FontSize="12.5" Foreground="#A9B8CE" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                    </Grid>
+                                    <Grid Height="26">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource KeycapDarkStyle}"><TextBlock x:Name="SideHotkeyRecorder" Text="F7" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#DCE6F7" HorizontalAlignment="Center"/></Border>
+                                        <TextBlock Grid.Column="1" Text="录制启停" FontSize="12.5" Foreground="#A9B8CE" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                    </Grid>
+                                    <Grid Height="26">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource KeycapDarkStyle}"><TextBlock x:Name="SideHotkeyPlayback" Text="F8" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#DCE6F7" HorizontalAlignment="Center"/></Border>
+                                        <TextBlock Grid.Column="1" Text="回放启停" FontSize="12.5" Foreground="#A9B8CE" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                    </Grid>
+                                    <Grid Height="26">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource KeycapDarkStyle}"><TextBlock x:Name="SideHotkeyPause" Text="F9" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#DCE6F7" HorizontalAlignment="Center"/></Border>
+                                        <TextBlock Grid.Column="1" Text="暂停 / 继续" FontSize="12.5" Foreground="#A9B8CE" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                    </Grid>
+                                    <Border Height="1" Background="#25334F" Margin="0,8,0,6"/>
+                                    <Button x:Name="SettingsButton" Style="{StaticResource SidebarLinkButtonStyle}" Click="Settings_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconSettings}" Width="12" Height="12" Stretch="Uniform" VerticalAlignment="Center"
+                                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                            <TextBlock Text="修改快捷键与偏好" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="ClickFlow v1.0.0" FontSize="11" Foreground="#4E5F7C" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Pages -->
+                <Grid Grid.Column="1" Background="{StaticResource BgBrush}">
+
+                    <!-- ===================== CLICKER PAGE ===================== -->
+                    <Grid x:Name="ClickerPage" Margin="28,22,28,24">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="连点器" Style="{StaticResource PageTitleStyle}"/>
+                                <TextBlock Text="按固定节奏自动点击，支持全局热键随时启停" Style="{StaticResource PageSubtitleStyle}"/>
+                            </StackPanel>
+                            <Border x:Name="ClickerStatusPill" HorizontalAlignment="Right" VerticalAlignment="Center" Background="White"
+                                    BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="12,6">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="ClickerStatusDot" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ClickerStatusText" Text="空闲" FontSize="12.5" FontWeight="SemiBold" Foreground="#64748B" Margin="7,0,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="20"/>
+                                <ColumnDefinition Width="340"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Settings card -->
+                            <ScrollViewer x:Name="ClickerSettingsScroll" Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                <Border Style="{StaticResource CardStyle}" Margin="0,0,4,0" VerticalAlignment="Top">
+                                    <StackPanel>
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="点击设置" Style="{StaticResource CardTitleStyle}"/>
+                                                <TextBlock Text="配置鼠标按键、点击位置与执行节奏" Style="{StaticResource HintStyle}" Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Width="34" Height="34" CornerRadius="10" Background="#EEF2FF">
+                                                <Path Data="{StaticResource IconCursor}" Width="16" Height="16" Stretch="Uniform" Fill="#3B5BFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </Grid>
+
+                                        <!-- Mouse button -->
+                                        <TextBlock Text="鼠标按键" Style="{StaticResource SectionLabelStyle}" Margin="0,18,0,8"/>
+                                        <Border Background="#F1F4F9" CornerRadius="12" Padding="4">
+                                            <UniformGrid Columns="5">
+                                                <RadioButton x:Name="BtnLeft" Style="{StaticResource SegmentRadioStyle}" GroupName="ClickButton" Content="左键" Tag="Left" IsChecked="True" Checked="ClickerOption_Changed"/>
+                                                <RadioButton x:Name="BtnRight" Style="{StaticResource SegmentRadioStyle}" GroupName="ClickButton" Content="右键" Tag="Right" Checked="ClickerOption_Changed"/>
+                                                <RadioButton x:Name="BtnMiddle" Style="{StaticResource SegmentRadioStyle}" GroupName="ClickButton" Content="中键" Tag="Middle" Checked="ClickerOption_Changed"/>
+                                                <RadioButton x:Name="BtnX1" Style="{StaticResource SegmentRadioStyle}" GroupName="ClickButton" Content="侧键 4" Tag="X1" Checked="ClickerOption_Changed"/>
+                                                <RadioButton x:Name="BtnX2" Style="{StaticResource SegmentRadioStyle}" GroupName="ClickButton" Content="侧键 5" Tag="X2" Checked="ClickerOption_Changed"/>
+                                            </UniformGrid>
+                                        </Border>
+
+                                        <!-- Position -->
+                                        <TextBlock Text="点击位置" Style="{StaticResource SectionLabelStyle}" Margin="0,18,0,8"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="0.9*"/>
+                                                <ColumnDefinition Width="14"/>
+                                                <ColumnDefinition Width="1.1*"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <Border x:Name="CursorCard" Grid.Column="0" Background="#F8FAFF" BorderBrush="#C7D4FF" BorderThickness="1"
+                                                    CornerRadius="12" Padding="13,12" Cursor="Hand" MouseLeftButtonDown="CursorCard_MouseLeftButtonDown">
+                                                <StackPanel>
+                                                    <RadioButton x:Name="PositionCursor" Style="{StaticResource OptionRadioStyle}" GroupName="ClickPosition" Content="当前鼠标位置" IsChecked="True" Checked="ClickerOption_Changed"/>
+                                                    <TextBlock Text="启动时锁定光标所在位置，之后不再移动光标" FontSize="11.5" Foreground="#7C8BA1" TextWrapping="Wrap" LineHeight="17" Margin="26,5,0,0"/>
+                                                    <Border Background="#EEF2FF" CornerRadius="8" Padding="8,5" Margin="26,10,0,0" HorizontalAlignment="Left">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="{StaticResource IconCrosshair}" Width="12" Height="12" Stretch="Uniform" Fill="#3B5BFF" VerticalAlignment="Center"/>
+                                                            <TextBlock x:Name="CursorLiveText" Text="光标 (0, 0)" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="#3454F5" Margin="5,0,0,0"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <Border x:Name="FixedCard" Grid.Column="2" Background="#FAFBFD" BorderBrush="#E2E8F0" BorderThickness="1"
+                                                    CornerRadius="12" Padding="13,12" Cursor="Hand" MouseLeftButtonDown="FixedCard_MouseLeftButtonDown">
+                                                <StackPanel>
+                                                    <RadioButton x:Name="PositionFixed" Style="{StaticResource OptionRadioStyle}" GroupName="ClickPosition" Content="固定坐标" Checked="ClickerOption_Changed"/>
+                                                    <TextBlock Text="每次点击前将光标移动到指定坐标" FontSize="11.5" Foreground="#7C8BA1" TextWrapping="Wrap" LineHeight="17" Margin="26,5,0,0"/>
+                                                    <Grid Margin="26,10,0,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="8"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <controls:NumberField x:Name="CoordXField" Grid.Column="0" Prefix="X" ShowSpinButtons="False" Height="34" Minimum="-100000" Maximum="100000" Step="1" Decimals="0"/>
+                                                        <controls:NumberField x:Name="CoordYField" Grid.Column="2" Prefix="Y" ShowSpinButtons="False" Height="34" Minimum="-100000" Maximum="100000" Step="1" Decimals="0"/>
+                                                    </Grid>
+                                                    <Button x:Name="PickCoordButton" Style="{StaticResource SecondaryButtonStyle}" Height="32" Padding="10,0"
+                                                            Margin="26,8,0,0" HorizontalAlignment="Left" Click="PickCoord_Click" ToolTip="点击后在屏幕上选择目标位置">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="{StaticResource IconCrosshair}" Width="12" Height="12" Stretch="Uniform" Fill="#475569" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="拾取坐标" FontSize="12" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+
+                                        <!-- Interval -->
+                                        <Grid Margin="0,18,0,8">
+                                            <TextBlock Text="点击间隔" Style="{StaticResource SectionLabelStyle}"/>
+                                            <TextBlock Text="两次点击之间的时间" Style="{StaticResource HintStyle}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <StackPanel Orientation="Horizontal">
+                                            <controls:NumberField x:Name="IntervalField" Width="150" Unit="ms" Minimum="1" Maximum="3600000" Step="10" Decimals="0"/>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                <Button Content="50ms" Style="{StaticResource ChipButtonStyle}" Tag="50" Click="IntervalChip_Click" Margin="0,0,6,0"/>
+                                                <Button Content="100ms" Style="{StaticResource ChipButtonStyle}" Tag="100" Click="IntervalChip_Click" Margin="0,0,6,0"/>
+                                                <Button Content="200ms" Style="{StaticResource ChipButtonStyle}" Tag="200" Click="IntervalChip_Click" Margin="0,0,6,0"/>
+                                                <Button Content="500ms" Style="{StaticResource ChipButtonStyle}" Tag="500" Click="IntervalChip_Click" Margin="0,0,6,0"/>
+                                                <Button Content="1s" Style="{StaticResource ChipButtonStyle}" Tag="1000" Click="IntervalChip_Click"/>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <!-- Limit mode -->
+                                        <Grid Margin="0,18,0,8">
+                                            <TextBlock Text="执行方式" Style="{StaticResource SectionLabelStyle}"/>
+                                            <TextBlock Text="按次数或按时长自动停止" Style="{StaticResource HintStyle}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <Border Background="#F1F4F9" CornerRadius="12" Padding="4" Width="256" HorizontalAlignment="Left">
+                                            <UniformGrid Columns="2">
+                                                <RadioButton x:Name="LimitCount" Style="{StaticResource SegmentRadioStyle}" GroupName="ClickLimit" Content="按次数" IsChecked="True" Checked="ClickerLimit_Changed"/>
+                                                <RadioButton x:Name="LimitDuration" Style="{StaticResource SegmentRadioStyle}" GroupName="ClickLimit" Content="按时长" Checked="ClickerLimit_Changed"/>
+                                            </UniformGrid>
+                                        </Border>
+
+                                        <StackPanel x:Name="CountPanel" Margin="0,10,0,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <controls:NumberField x:Name="CountField" Width="150" Unit="次" Minimum="1" Maximum="10000000" Step="1" Decimals="0"/>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                    <Button Content="10" Style="{StaticResource ChipButtonStyle}" Tag="10" Click="CountChip_Click" Margin="0,0,6,0"/>
+                                                    <Button Content="50" Style="{StaticResource ChipButtonStyle}" Tag="50" Click="CountChip_Click" Margin="0,0,6,0"/>
+                                                    <Button Content="100" Style="{StaticResource ChipButtonStyle}" Tag="100" Click="CountChip_Click" Margin="0,0,6,0"/>
+                                                    <Button Content="500" Style="{StaticResource ChipButtonStyle}" Tag="500" Click="CountChip_Click"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <TextBlock Text="达到设定次数后自动停止，首次点击在启动时立即执行" Style="{StaticResource HintStyle}" Margin="0,7,0,0"/>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="DurationPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                                            <StackPanel Orientation="Horizontal">
+                                                <controls:NumberField x:Name="DurationField" Width="150" Unit="秒" Minimum="0.1" Maximum="86400" Step="1" Decimals="1"/>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                    <Button Content="5s" Style="{StaticResource ChipButtonStyle}" Tag="5" Click="DurationChip_Click" Margin="0,0,6,0"/>
+                                                    <Button Content="10s" Style="{StaticResource ChipButtonStyle}" Tag="10" Click="DurationChip_Click" Margin="0,0,6,0"/>
+                                                    <Button Content="30s" Style="{StaticResource ChipButtonStyle}" Tag="30" Click="DurationChip_Click" Margin="0,0,6,0"/>
+                                                    <Button Content="60s" Style="{StaticResource ChipButtonStyle}" Tag="60" Click="DurationChip_Click"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <TextBlock Text="持续运行设定时长后自动停止，首次点击在启动时立即执行" Style="{StaticResource HintStyle}" Margin="0,7,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </ScrollViewer>
+
+                            <!-- Right column -->
+                            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                <StackPanel Margin="0,0,4,0">
+                                    <!-- Control card -->
+                                    <Border Style="{StaticResource CardStyle}" Padding="18">
+                                        <StackPanel>
+                                            <TextBlock Text="运行控制" Style="{StaticResource CardTitleStyle}"/>
+                                            <Button x:Name="StartClickerButton" Style="{StaticResource PrimaryButtonStyle}" Height="50" Margin="0,14,0,0" Click="StartClicker_Click">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Path Grid.Column="0" Data="{StaticResource IconPlay}" Width="15" Height="15" Stretch="Uniform" Fill="White" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,0,0"/>
+                                                    <TextBlock Grid.Column="1" x:Name="StartClickerText" Text="开始连点" FontSize="14.5" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Margin="8,0,14,0"/>
+                                                    <Border Grid.Column="2" Style="{StaticResource KeycapGlassStyle}" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="ClickerStartHotkeyText" Text="F6" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="White"/>
+                                                    </Border>
+                                                </Grid>
+                                            </Button>
+                                            <Grid Margin="0,10,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Button x:Name="PauseClickerButton" Grid.Column="0" Style="{StaticResource SecondaryButtonStyle}" Height="42" Click="PauseClicker_Click">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Path x:Name="PauseClickerIcon" Data="{StaticResource IconPause}" Width="11" Height="11" Stretch="Uniform" Fill="#1E293B" VerticalAlignment="Center"/>
+                                                        <TextBlock x:Name="PauseClickerText" Text="暂停" FontSize="13.5" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                                        <Border Style="{StaticResource KeycapLightStyle}" Margin="7,0,0,0" VerticalAlignment="Center">
+                                                            <TextBlock x:Name="ClickerPauseHotkeyText" Text="F9" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#64748B"/>
+                                                        </Border>
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button x:Name="StopClickerButton" Grid.Column="2" Style="{StaticResource DangerOutlineButtonStyle}" Height="42" Click="StopClicker_Click">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Path Data="{StaticResource IconStop}" Width="11" Height="11" Stretch="Uniform" Fill="#DC2626" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="停止" FontSize="13.5" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </Grid>
+                                            <TextBlock Text="全局热键在任意窗口下生效，运行中可随时暂停或停止" Style="{StaticResource HintStyle}" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Stats card -->
+                                    <Border Style="{StaticResource CardStyle}" Padding="18" Margin="0,14,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="本次运行" Style="{StaticResource CardTitleStyle}"/>
+                                            <Grid Margin="0,14,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="已完成点击" Style="{StaticResource HintStyle}"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                        <TextBlock x:Name="ClicksBigText" Text="0" FontSize="38" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" LineHeight="40"/>
+                                                        <TextBlock Text="次" Style="{StaticResource HintStyle}" VerticalAlignment="Bottom" Margin="5,0,0,7"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,0,4">
+                                                    <TextBlock Text="已运行" Style="{StaticResource HintStyle}" HorizontalAlignment="Right"/>
+                                                    <TextBlock x:Name="ClickerElapsedText" Text="00:00.0" FontFamily="{StaticResource MonoFont}" FontSize="21" FontWeight="SemiBold" Foreground="#1E293B" HorizontalAlignment="Right" Margin="0,6,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <ProgressBar x:Name="ClickerProgressBar" Style="{StaticResource RoundedProgressBarStyle}" Minimum="0" Maximum="100" Value="0" Margin="0,14,0,0"/>
+                                            <Grid Margin="0,8,0,0">
+                                                <TextBlock x:Name="ClickerProgressLabel" Text="等待开始" Style="{StaticResource HintStyle}" TextTrimming="CharacterEllipsis" Margin="0,0,50,0"/>
+                                                <TextBlock x:Name="ClickerProgressPercent" Text="0%" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="#64748B" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Info card -->
+                                    <Border Background="#EEF3FF" BorderBrush="#D9E3FF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,14,0,0">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Path Grid.Column="0" Data="{StaticResource IconInfo}" Width="15" Height="15" Stretch="Uniform" Fill="#3B5BFF" VerticalAlignment="Top" Margin="0,2,0,0"/>
+                                            <TextBlock Grid.Column="1" Text="固定坐标模式下，每次点击前光标会移动到目标位置；若目标窗口以管理员身份运行，请同样以管理员身份启动 ClickFlow。" FontSize="12" Foreground="#4B5F92" TextWrapping="Wrap" LineHeight="19" Margin="8,0,0,0"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Grid>
+
+                    <!-- ===================== RECORDER PAGE ===================== -->
+                    <Grid x:Name="RecorderPage" Margin="28,22,28,24" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Header -->
+                        <Grid Grid.Row="0" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="录制回放" Style="{StaticResource PageTitleStyle}"/>
+                                <TextBlock Text="录制鼠标与键盘操作，按原节奏精准重放" Style="{StaticResource PageSubtitleStyle}"/>
+                            </StackPanel>
+                            <Border x:Name="RecorderStatusPill" HorizontalAlignment="Right" VerticalAlignment="Center" Background="White"
+                                    BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="12,6">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="RecorderStatusDot" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="RecorderStatusText" Text="待录制" FontSize="12.5" FontWeight="SemiBold" Foreground="#64748B" Margin="7,0,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Action bar -->
+                        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="12,10" CornerRadius="14" Margin="0,0,0,14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                    <Button x:Name="RecordButton" Style="{StaticResource RecordButtonStyle}" Height="42" Padding="14,0" Click="Record_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path x:Name="RecordButtonIcon" Data="{StaticResource IconRecordDot}" Width="12" Height="12" Stretch="Uniform" Fill="White" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="RecordButtonText" Text="开始录制" FontSize="13.5" FontWeight="SemiBold" Foreground="White" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                            <Border Style="{StaticResource KeycapGlassStyle}" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="RecordButtonHotkeyText" Text="F7" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="White"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="ClearButton" Style="{StaticResource GhostButtonStyle}" Margin="8,0,0,0" Click="Clear_Click" ToolTip="清空当前录制">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconTrash}" Width="14" Height="14" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="清空" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="OpenButton" Style="{StaticResource GhostButtonStyle}" Margin="2,0,0,0" Click="Open_Click" ToolTip="打开录制文件（默认定位到软件目录的 recordings 文件夹）">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconFolder}" Width="14" Height="14" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="打开" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="SaveButton" Style="{StaticResource GhostButtonStyle}" Margin="2,0,0,0" Click="Save_Click" ToolTip="保存录制（新录制默认保存到软件目录的 recordings 文件夹）">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconSave}" Width="14" Height="14" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="保存" FontSize="13" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,4,0">
+                                    <Border x:Name="MacroDirtyBadge" Background="#FFF7ED" CornerRadius="8" Padding="8,3" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                        <TextBlock x:Name="MacroDirtyText" Text="未保存" FontSize="11.5" FontWeight="SemiBold" Foreground="#C2410C"/>
+                                    </Border>
+                                    <TextBlock x:Name="MacroSummaryText" Text="尚未录制" Style="{StaticResource HintStyle}" VerticalAlignment="Center"
+                                               MaxWidth="360" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Main content -->
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="20"/>
+                                <ColumnDefinition Width="340"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Timeline card -->
+                            <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="0" ClipToBounds="True">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid Grid.Row="0" Margin="20,16,18,10">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="事件时间线" Style="{StaticResource CardTitleStyle}"/>
+                                            <Border Background="#F1F5F9" CornerRadius="8" Padding="8,3" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="TimelineCountText" Text="0 个事件" FontSize="11.5" FontWeight="SemiBold" Foreground="#64748B"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock x:Name="PreviewNoteText" Style="{StaticResource HintStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                    </Grid>
+
+                                    <Grid Grid.Row="1" Margin="10,0,6,10">
+                                        <ListBox x:Name="EventList" Background="Transparent" BorderThickness="0" Padding="0" Margin="0"
+                                                 ItemContainerStyle="{StaticResource EventListItemStyle}"
+                                                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+                                                 Focusable="False" SelectionMode="Single">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Height="36" Margin="10,0,8,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="78"/>
+                                                            <ColumnDefinition Width="78"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding TimeText}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                                        <Border Grid.Column="1" Background="{Binding BadgeBackground}" CornerRadius="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding BadgeText}" Foreground="{Binding BadgeForeground}" FontSize="11" FontWeight="SemiBold"/>
+                                                        </Border>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Detail}" FontSize="12.5" Foreground="#334155" VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+
+                                        <Grid x:Name="EventEmptyState" Background="White">
+                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,10">
+                                                <Border Width="68" Height="68" CornerRadius="34" Background="#EEF2FF" HorizontalAlignment="Center">
+                                                    <Path Data="{StaticResource IconRecordRing}" Width="30" Height="30" Stretch="Uniform" Fill="#3B5BFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock x:Name="EmptyTitle" Text="还没有录制内容" FontSize="15.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,15,0,0"/>
+                                                <TextBlock x:Name="EmptyDesc" Text="点击「开始录制」或按 F7，然后在目标窗口正常操作" FontSize="12.5" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                                <TextBlock x:Name="EmptyDesc2" Text="停止录制后，默认保存到软件目录的 recordings 文件夹" FontSize="12.5" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Grid>
+
+                                    <!-- Default storage hint -->
+                                    <Border Grid.Row="2" BorderBrush="#EEF2F7" BorderThickness="0,1,0,0" Padding="20,9,18,10">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconFolder}" Width="13" Height="13" Stretch="Uniform" Fill="#94A3B8" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="RecordingsDirText" Text="录制 JSON 默认保存到软件目录的 recordings 文件夹" Style="{StaticResource HintStyle}" Margin="7,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <!-- Right column -->
+                            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                <StackPanel Margin="0,0,4,0">
+                                    <!-- Playback settings -->
+                                    <Border Style="{StaticResource CardStyle}" Padding="18">
+                                        <StackPanel>
+                                            <TextBlock Text="回放设置" Style="{StaticResource CardTitleStyle}"/>
+
+                                            <Grid Margin="0,14,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="循环次数" Style="{StaticResource SectionLabelStyle}"/>
+                                                    <controls:NumberField x:Name="LoopsField" Width="118" Height="34" Unit="轮" Minimum="1" Maximum="1000000" Step="1" Decimals="0" Margin="0,7,0,0" HorizontalAlignment="Left"/>
+                                                </StackPanel>
+                                                <CheckBox x:Name="InfiniteLoopCheck" Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" Content="无限循环"
+                                                          VerticalAlignment="Bottom" Margin="0,0,0,6" Checked="PlaybackSetting_Changed" Unchecked="PlaybackSetting_Changed"/>
+                                            </Grid>
+
+                                            <Grid Margin="0,12,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="回放速度" Style="{StaticResource SectionLabelStyle}"/>
+                                                    <controls:NumberField x:Name="SpeedField" Width="118" Height="34" Unit="×" Minimum="0.25" Maximum="4" Step="0.25" Decimals="2" Margin="0,7,0,0" HorizontalAlignment="Left"/>
+                                                </StackPanel>
+                                                <UniformGrid x:Name="SpeedChipGrid" Grid.Column="1" Columns="2" Rows="2" VerticalAlignment="Bottom" Width="112">
+                                                    <Button Content="0.5×" Style="{StaticResource ChipButtonStyle}" Tag="0.5" Click="SpeedChip_Click" Margin="2,2" Height="27" Padding="4,0"/>
+                                                    <Button Content="1×" Style="{StaticResource ChipButtonStyle}" Tag="1" Click="SpeedChip_Click" Margin="2,2" Height="27" Padding="4,0"/>
+                                                    <Button Content="2×" Style="{StaticResource ChipButtonStyle}" Tag="2" Click="SpeedChip_Click" Margin="2,2" Height="27" Padding="4,0"/>
+                                                    <Button Content="3×" Style="{StaticResource ChipButtonStyle}" Tag="3" Click="SpeedChip_Click" Margin="2,2" Height="27" Padding="4,0"/>
+                                                </UniformGrid>
+                                            </Grid>
+
+                                            <Border Height="1" Background="#EDF1F7" Margin="0,13,0,10"/>
+                                            <TextBlock x:Name="PlaybackPlanText" Text="录制完成后可设置循环与速度" Style="{StaticResource HintStyle}" TextWrapping="Wrap" LineHeight="18"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Playback control -->
+                                    <Border Style="{StaticResource CardStyle}" Padding="18" Margin="0,14,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="回放控制" Style="{StaticResource CardTitleStyle}"/>
+                                            <Button x:Name="StartPlaybackButton" Style="{StaticResource PrimaryButtonStyle}" Height="48" Margin="0,12,0,0" Click="StartPlayback_Click">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Path Grid.Column="0" Data="{StaticResource IconPlay}" Width="14" Height="14" Stretch="Uniform" Fill="White" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="1" x:Name="StartPlaybackText" Text="开始回放" FontSize="14" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Margin="8,0,12,0"/>
+                                                    <Border Grid.Column="2" Style="{StaticResource KeycapGlassStyle}" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="PlaybackStartHotkeyText" Text="F8" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="White"/>
+                                                    </Border>
+                                                </Grid>
+                                            </Button>
+                                            <Grid Margin="0,10,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Button x:Name="PausePlaybackButton" Grid.Column="0" Style="{StaticResource SecondaryButtonStyle}" Height="40" Click="PausePlayback_Click">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Path x:Name="PausePlaybackIcon" Data="{StaticResource IconPause}" Width="11" Height="11" Stretch="Uniform" Fill="#1E293B" VerticalAlignment="Center"/>
+                                                        <TextBlock x:Name="PausePlaybackText" Text="暂停" FontSize="13" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                                        <Border Style="{StaticResource KeycapLightStyle}" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                            <TextBlock x:Name="PlaybackPauseHotkeyText" Text="F9" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="#64748B"/>
+                                                        </Border>
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button x:Name="StopPlaybackButton" Grid.Column="2" Style="{StaticResource DangerOutlineButtonStyle}" Height="40" Click="StopPlayback_Click">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Path Data="{StaticResource IconStop}" Width="11" Height="11" Stretch="Uniform" Fill="#DC2626" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="停止" FontSize="13" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Playback status -->
+                                    <Border Style="{StaticResource CardStyle}" Padding="18" Margin="0,14,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="回放状态" Style="{StaticResource CardTitleStyle}"/>
+                                            <Grid Margin="0,11,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="当前轮次" Style="{StaticResource HintStyle}"/>
+                                                    <TextBlock x:Name="PlaybackLoopText" Text="—" FontFamily="{StaticResource MonoFont}" FontSize="15" FontWeight="SemiBold" Foreground="#1E293B" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="已执行事件" Style="{StaticResource HintStyle}"/>
+                                                    <TextBlock x:Name="PlaybackEventsText" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="15" FontWeight="SemiBold" Foreground="#1E293B" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <ProgressBar x:Name="PlaybackProgressBar" Style="{StaticResource RoundedProgressBarStyle}" Minimum="0" Maximum="100" Value="0" Margin="0,12,0,0"/>
+                                            <Grid Margin="0,7,0,0">
+                                                <TextBlock x:Name="PlaybackTimeText" Text="00:00.0 / 00:00.0" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="#64748B"/>
+                                                <TextBlock x:Name="PlaybackPercentText" Text="0%" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="#64748B" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Grid>
+
+                    <!-- Toast -->
+                    <Border x:Name="ToastBorder" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,28,22"
+                            Background="#0F172A" CornerRadius="12" Padding="14,10" Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="20">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.22" Color="#0F172A" Direction="270"/>
+                        </Border.Effect>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="ToastDot" Width="8" Height="8" Fill="#34D399" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="ToastText" Foreground="White" FontSize="12.5" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

@@ -1,0 +1,19 @@
+{
+  "format": "clickflow.macro",
+  "version": 1,
+  "name": "示例录制：点击与按键",
+  "createdAt": "2026-12-29T06:34:18.1988510Z",
+  "durationMs": 639.464,
+  "screen": {
+    "x": 0,
+    "y": 0,
+    "width": 1920,
+    "height": 1080,
+    "virtualX": 0,
+    "virtualY": 0,
+    "virtualWidth": 1920,
+    "virtualHeight": 1080
+  },
+  "events": [{"t":0,"type":"move","x":1091,"y":688},{"t":49.65,"type":"down","button":"left","x":1091,"y":688},{"t":81.09,"type":"up","button":"left","x":1091,"y":688},{"t":202.672,"type":"move","x":1171,"y":758},{"t":233.727,"type":"move","x":1241,"y":788},{"t":313.217,"type":"down","button":"right","x":1241,"y":788},{"t":344.137,"type":"up","button":"right","x":1241,"y":788},{"t":525.125,"type":"keyDown","vk":72,"scan":35,"ext":false},{"t":556.984,"type":"keyUp","vk":72,"scan":35,"ext":false},{"t":608.535,"type":"keyDown","vk":73,"scan":23,"ext":false},{"t":639.464,"type":"keyUp","vk":73,"scan":23,"ext":false}
+  ]
+}

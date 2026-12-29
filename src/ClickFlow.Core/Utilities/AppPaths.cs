@@ -1,0 +1,57 @@
+using System.IO;
+
+namespace ClickFlow.Core.Utilities;
+
+/// <summary>
+/// 应用目录约定：录制文件默认统一保存在程序所在目录下的 recordings 文件夹。
+/// 发布版即 exe 同级的 recordings；源码调试（dotnet run）时为构建输出目录下的 recordings。
+/// </summary>
+public static class AppPaths
+{
+    public const string RecordingsFolderName = "recordings";
+
+    /// <summary>当前运行环境下的默认录制目录（绝对路径）。</summary>
+    public static string RecordingsDirectory => ResolveRecordingsDirectory(AppContext.BaseDirectory);
+
+    /// <summary>根据给定的程序目录解析默认录制目录（便于测试）。</summary>
+    public static string ResolveRecordingsDirectory(string baseDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(baseDirectory))
+            baseDirectory = AppContext.BaseDirectory;
+
+        return Path.Combine(Path.GetFullPath(baseDirectory), RecordingsFolderName);
+    }
+
+    /// <summary>确保默认录制目录存在并返回其路径；创建失败时抛出异常，由调用方处理。</summary>
+    public static string EnsureRecordingsDirectory()
+    {
+        string dir = RecordingsDirectory;
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    /// <summary>判断文件是否位于默认录制目录中。</summary>
+    public static bool IsInRecordingsDirectory(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        try
+        {
+            string dir = Path.GetFullPath(RecordingsDirectory)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string full = Path.GetFullPath(path);
+            return full.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>用于界面提示的短路径：位于默认录制目录时显示为 recordings\文件名。</summary>
+    public static string GetDisplayPath(string path)
+    {
+        return IsInRecordingsDirectory(path)
+            ? Path.Combine(RecordingsFolderName, Path.GetFileName(path))
+            : path;
+    }
+}
