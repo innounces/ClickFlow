@@ -165,6 +165,7 @@ public partial class MainWindow : Window
         // 默认录制目录：软件目录下的 recordings 文件夹（首次启动自动创建）
         RecordingsDirText.ToolTip = EnsureRecordingsDirectorySafe();
         InitTray();
+        InitSearch();
         RefreshHotkeyLabels();
         UpdateClickerVisuals();
         UpdateClickerIdleDisplay();
@@ -208,11 +209,13 @@ public partial class MainWindow : Window
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (ClickerPage == null || RecorderPage == null) return;
-        bool showClicker = (sender as FrameworkElement)?.Tag as string == "Clicker";
-        ClickerPage.Visibility = showClicker ? Visibility.Visible : Visibility.Collapsed;
-        RecorderPage.Visibility = showClicker ? Visibility.Collapsed : Visibility.Visible;
-        if (showClicker) UpdateCursorLive();
+        if (ClickerPage == null || RecorderPage == null || SearchPage == null) return;
+        string? page = (sender as FrameworkElement)?.Tag as string;
+        ClickerPage.Visibility = page == "Clicker" ? Visibility.Visible : Visibility.Collapsed;
+        RecorderPage.Visibility = page == "Recorder" ? Visibility.Visible : Visibility.Collapsed;
+        SearchPage.Visibility = page == "Search" ? Visibility.Visible : Visibility.Collapsed;
+        if (page == "Clicker") UpdateCursorLive();
+        if (page == "Search") OnSearchPageShown();
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)
@@ -387,6 +390,7 @@ public partial class MainWindow : Window
         _uiTimer.Stop();
         _cursorTimer.Stop();
         _toastTimer.Stop();
+        DisposeSearch();
         _pickingCoordinate = false;
         try { _clicker.Stop(); } catch { }
         try { _player.Stop(); } catch { }
@@ -399,6 +403,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _isClosing = true;
+        DisposeSearch();
         try { _hooks.Dispose(); } catch { }
         try { _hud.Close(); } catch { }
         try { _tray?.Dispose(); } catch { }

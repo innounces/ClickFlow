@@ -1,12 +1,23 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Runtime.InteropServices;
+using System.Text;
 using ClickFlow.Core.Clicker;
 using ClickFlow.Core.Input;
 using ClickFlow.Core.Models;
 using ClickFlow.Core.Playback;
 using ClickFlow.Core.Recording;
+using ClickFlow.Core.Search;
 using ClickFlow.Core.Serialization;
 using ClickFlow.Core.Utilities;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using A = DocumentFormat.OpenXml.Drawing;
+using PdfCore = UglyToad.PdfPig.Core;
+using PdfFonts = UglyToad.PdfPig.Fonts.Standard14Fonts;
+using PdfWriter = UglyToad.PdfPig.Writer;
+using S = DocumentFormat.OpenXml.Spreadsheet;
+using W = DocumentFormat.OpenXml.Wordprocessing;
 using static ClickFlow.Tests.TestRunner;
 
 namespace ClickFlow.Tests;
@@ -27,6 +38,9 @@ internal static class Program
             Run("MacroSerializer round-trip & validation", TestMacroSerializer);
             Run("SettingsStore & hotkey validation", TestSettings);
             Run("Recent macro files", TestRecentFiles);
+            Run("Document extraction (docx/xlsx/pptx/pdf/text)", TestDocumentExtraction);
+            Run("Search index, query & snippets", TestSearchIndex);
+            Run("Search folder settings", TestSearchFolderSettings);
             Run("AppPaths recordings directory", TestAppPaths);
             Run("MacroValidator screen bounds", TestMacroValidator);
             Run("ClickerEngine count mode & precision", TestClickerCount);
@@ -327,6 +341,345 @@ internal static class Program
             var legacy = SettingsStore.Load(path);
             Assert.Equal(0, legacy.RecentFiles.Count, "旧版设置缺少最近文件字段时为空列表");
             Assert.Equal(0x70, legacy.Hotkeys.ClickerToggle, "旧版设置快捷键仍有效");
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    private static void CreateSamplePdf(string path, string text)
+    {
+        var builder = new PdfWriter.PdfDocumentBuilder();
+        var page = builder.AddPage(595, 842);
+        var font = builder.AddStandard14Font(PdfFonts.Standard14Font.Helvetica);
+        page.AddText(text, 12, new PdfCore.PdfPoint(50, 700), font);
+        File.WriteAllBytes(path, builder.Build());
+    }
+
+    private static void CreateMinimalPptx(string path, string text)
+    {
+        if (File.Exists(path)) File.Delete(path);
+        using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+
+        void Add(string name, string xml)
+        {
+            var entry = zip.CreateEntry(name);
+            using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
+            writer.Write(xml);
+        }
+
+        Add("[Content_Types].xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>""");
+        Add("_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>""");
+        Add("ppt/presentation.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>""");
+        Add("ppt/_rels/presentation.xml.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>""");
+        Add("ppt/slides/slide1.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="标题"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>""" + text + """</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>""");
+    }
+
+    private static void TestDocumentExtraction()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "clickflow-extract-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string docx = Path.Combine(dir, "报告.docx");
+            using (var doc = WordprocessingDocument.Create(docx, WordprocessingDocumentType.Document))
+            {
+                var main = doc.AddMainDocumentPart();
+                main.Document = new W.Document(new W.Body(
+                    new W.Paragraph(new W.Run(new W.Text("项目")), new W.Run(new W.Text("验收")), new W.Run(new W.Text("报告"))),
+                    new W.Paragraph(new W.Run(new W.Text("交付清单与预算表")))));
+                main.Document.Save();
+            }
+            var r = DocumentExtractor.Extract(docx);
+            Assert.Equal(SearchExtractStatus.Ok, r.Status, "docx 状态");
+            Assert.True(r.Text.Contains("项目验收报告"), "docx 段落内 run 连续拼接: " + r.Text);
+            Assert.True(r.Text.Contains("交付清单与预算表"), "docx 段落文字");
+
+            string xlsx = Path.Combine(dir, "预算.xlsx");
+            using (var doc = SpreadsheetDocument.Create(xlsx, SpreadsheetDocumentType.Workbook))
+            {
+                var wbPart = doc.AddWorkbookPart();
+                wbPart.Workbook = new S.Workbook();
+                var wsPart = wbPart.AddNewPart<WorksheetPart>();
+                var sheetData = new S.SheetData();
+                wsPart.Worksheet = new S.Worksheet(sheetData);
+                var sstPart = wbPart.AddNewPart<SharedStringTablePart>();
+                sstPart.SharedStringTable = new S.SharedStringTable(new S.SharedStringItem(new S.Text("季度预算表")));
+                sstPart.SharedStringTable.Save();
+                var sheets = wbPart.Workbook.AppendChild(new S.Sheets());
+                sheets.Append(new S.Sheet { Id = wbPart.GetIdOfPart(wsPart), SheetId = 1U, Name = "预算" });
+                var row = new S.Row();
+                row.Append(new S.Cell { CellReference = "A1", DataType = S.CellValues.SharedString, CellValue = new S.CellValue("0") });
+                row.Append(new S.Cell { CellReference = "B1", CellValue = new S.CellValue("2027") });
+                sheetData.Append(row);
+                wsPart.Worksheet.Save();
+                wbPart.Workbook.Save();
+            }
+            r = DocumentExtractor.Extract(xlsx);
+            Assert.Equal(SearchExtractStatus.Ok, r.Status, "xlsx 状态 " + r.Error);
+            Assert.True(r.Text.Contains("季度预算表") && r.Text.Contains("2027"), "xlsx 共享字符串与数值: " + r.Text);
+
+            string pptx = Path.Combine(dir, "路线图.pptx");
+            CreateMinimalPptx(pptx, "产品路线图与发布计划");
+            r = DocumentExtractor.Extract(pptx);
+            Assert.Equal(SearchExtractStatus.Ok, r.Status, "pptx 状态 " + r.Error);
+            Assert.True(r.Text.Contains("产品路线图与发布计划"), "pptx 幻灯片文字: " + r.Text);
+
+            string pdf = Path.Combine(dir, "sample.pdf");
+            CreateSamplePdf(pdf, "ClickFlow PDF full text sample 2027");
+            r = DocumentExtractor.Extract(pdf);
+            Assert.Equal(SearchExtractStatus.Ok, r.Status, "pdf 状态 " + r.Error);
+            Assert.True(r.Text.Contains("ClickFlow PDF full text sample"), "pdf 文本: " + r.Text);
+
+            string md = Path.Combine(dir, "笔记.md");
+            File.WriteAllText(md, "# 标题\n\n本季度  目标：\n完成全文搜索。", new UTF8Encoding(false));
+            r = DocumentExtractor.Extract(md);
+            Assert.Equal(SearchExtractStatus.Ok, r.Status, "md 状态");
+            Assert.Equal("标题 本季度 目标： 完成全文搜索。", r.Text, "空白归一化");
+
+            string gbk = Path.Combine(dir, "国标.txt");
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            File.WriteAllBytes(gbk, Encoding.GetEncoding("GB18030").GetBytes("国标编码文本测试"));
+            r = DocumentExtractor.Extract(gbk);
+            Assert.Equal("国标编码文本测试", r.Text, "GBK 文本自动识别");
+
+            string empty = Path.Combine(dir, "empty.txt");
+            File.WriteAllText(empty, "");
+            Assert.Equal(SearchExtractStatus.NoText, DocumentExtractor.Extract(empty).Status, "空文件 NoText");
+
+            string blank = Path.Combine(dir, "blank.md");
+            File.WriteAllText(blank, "   \n\t  ");
+            Assert.Equal(SearchExtractStatus.NoText, DocumentExtractor.Extract(blank).Status, "纯空白 NoText");
+
+            string badDocx = Path.Combine(dir, "broken.docx");
+            File.WriteAllText(badDocx, "not a zip");
+            r = DocumentExtractor.Extract(badDocx);
+            Assert.Equal(SearchExtractStatus.Failed, r.Status, "损坏 docx 失败");
+            Assert.True(!string.IsNullOrWhiteSpace(r.Error), "损坏 docx 带错误信息");
+
+            string legacy = Path.Combine(dir, "旧合同.doc");
+            File.WriteAllText(legacy, "legacy placeholder");
+            r = DocumentExtractor.Extract(legacy);
+            Assert.Equal(SearchExtractStatus.Failed, r.Status, "无旧版提取器时失败");
+            Assert.True(r.Error != null && r.Error.Contains("Office"), "旧版格式错误提示");
+            r = DocumentExtractor.Extract(legacy, (path, ext) => new LegacyExtractionResult(true, "旧版合同正文 甲方乙方", null));
+            Assert.Equal(SearchExtractStatus.Ok, r.Status, "注入旧版提取器成功");
+            Assert.True(r.Text.Contains("旧版合同正文"), "旧版提取文本");
+            r = DocumentExtractor.Extract(legacy, (path, ext) => new LegacyExtractionResult(true, "   ", null));
+            Assert.Equal(SearchExtractStatus.NoText, r.Status, "旧版提取空白视为 NoText");
+            r = DocumentExtractor.Extract(legacy, (path, ext) => new LegacyExtractionResult(false, null, "未安装 Word"));
+            Assert.Equal(SearchExtractStatus.Failed, r.Status, "旧版提取失败");
+            Assert.Equal("未安装 Word", r.Error, "旧版失败原因");
+
+            Assert.False(SearchDocumentTypes.TryGetKind("a.exe", out _), "不支持的扩展名");
+
+            string longText = Path.Combine(dir, "long.txt");
+            File.WriteAllText(longText, new string('字', SearchDocumentTypes.MaxCharsPerDocument + 500));
+            r = DocumentExtractor.Extract(longText);
+            Assert.Equal(SearchDocumentTypes.MaxCharsPerDocument, r.Text.Length, "超长文档截断");
+
+            Assert.Equal("a b c d", DocumentExtractor.NormalizeText("a\u0000b\u200Bc\u3000d"), "控制字符与零宽字符归一化");
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    private static void TestSearchIndex()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "clickflow-search-tests-" + Guid.NewGuid().ToString("N"));
+        string docsDir = Path.Combine(root, "docs");
+        string subDir = Path.Combine(docsDir, "sub");
+        string otherDir = Path.Combine(root, "other");
+        string storeDir = Path.Combine(root, "index");
+        Directory.CreateDirectory(subDir);
+        Directory.CreateDirectory(otherDir);
+        try
+        {
+            File.WriteAllText(Path.Combine(docsDir, "a.txt"), "ClickFlow 项目验收报告：本次交付包含连点器与录制回放功能。", new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(subDir, "b.md"), "# 季度计划\n\n本季度完成 **全文搜索** 功能，并补充 PDF 解析。另见 ClickFlow 发布说明。", new UTF8Encoding(false));
+            CreateSamplePdf(Path.Combine(docsDir, "c.pdf"), "ClickFlow pdf body sample");
+            File.WriteAllText(Path.Combine(docsDir, "legacy.doc"), "placeholder");
+            File.WriteAllText(Path.Combine(docsDir, "empty.txt"), "");
+            File.WriteAllText(Path.Combine(docsDir, "broken.docx"), "not a zip file");
+            File.WriteAllText(Path.Combine(docsDir, "ignored.bin"), "ClickFlow 不应被索引");
+            File.WriteAllText(Path.Combine(docsDir, "报告模板.txt"), "这里没有那个词。", new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(otherDir, "d.txt"), "独立目录里的文档，包含协同办公。", new UTF8Encoding(false));
+
+            var folders = new List<string> { docsDir, otherDir };
+            var store = new SearchIndexStore(storeDir);
+            var legacy = new LegacyTextExtractor((path, ext) => Path.GetFileName(path) == "legacy.doc"
+                ? new LegacyExtractionResult(true, "旧版合同：甲方与乙方约定验收标准 ClickFlow", null)
+                : new LegacyExtractionResult(false, null, "未知旧版文件"));
+            var indexer = new SearchIndexer(store, () => folders, legacy);
+
+            var progress = new List<SearchIndexProgress>();
+            var snapshot = indexer.RefreshAsync(rebuild: true, p => progress.Add(p)).GetAwaiter().GetResult();
+            Assert.Equal(6, snapshot.Documents.Count, "索引文档数");
+            Assert.Equal(1, snapshot.NoTextCount, "无文字文档数");
+            Assert.Equal(1, snapshot.FailedCount, "解析失败数");
+            Assert.Equal(6, indexer.CurrentSnapshot.Documents.Count, "当前快照");
+            Assert.True(progress.Count >= 2 && progress[0].Scanning, "进度事件包含扫描阶段");
+            Assert.True(progress.Any(p => p.ToExtract == 8), "首次需解析 8 个文件");
+            Assert.False(progress.Any(p => p.CurrentFile != null && p.CurrentFile.EndsWith("ignored.bin")), "不支持的扩展名不解析");
+
+            SearchOutcome Q(string q) => SearchEngine.Search(snapshot, q);
+
+            var hit = Q("ClickFlow");
+            Assert.Equal(4, hit.TotalMatched, "ClickFlow 命中 4 个文档");
+            Assert.Equal(0, Q("不存在词").TotalMatched, "无结果");
+
+            hit = Q("clickflow 验收");
+            Assert.Equal(2, hit.TotalMatched, "多关键词 AND 且不区分大小写");
+            Assert.True(hit.Hits.All(h => h.Document.Name is "a.txt" or "legacy.doc"), "AND 命中集合");
+
+            hit = Q("全文搜索");
+            Assert.Equal(1, hit.TotalMatched, "中文子串命中");
+            var seg = hit.Hits[0].Segments;
+            Assert.True(seg.Any(s => s.IsMatch && s.Text == "全文搜索"), "摘要高亮片段");
+            Assert.Equal(string.Concat(seg.Select(s => s.Text)), hit.Hits[0].SnippetText, "片段拼回摘要");
+
+            Assert.Equal(0, Q("\"季度 功能\"").TotalMatched, "引号短语不相邻不命中");
+            Assert.Equal(1, Q("季度 功能").TotalMatched, "非短语多词分别命中");
+            Assert.Equal(1, Q("\"本季度完成\"").TotalMatched, "引号短语连续命中");
+
+            hit = Q("模板");
+            Assert.Equal(1, hit.TotalMatched, "文件名命中");
+            Assert.True(hit.Hits[0].MatchedInFileNameOnly, "文件名命中标记");
+            Assert.Equal(0, hit.Hits[0].MatchCount, "文件名命中内容次数为 0");
+            Assert.Equal(0, hit.Hits[0].Segments.Count, "文件名命中的文档摘要为空");
+
+            hit = Q("办公");
+            Assert.Equal(1, hit.TotalMatched, "第二目录文档命中");
+            Assert.Equal("d.txt", hit.Hits[0].Document.Name, "命中文档名");
+            Assert.Equal(otherDir, hit.Hits[0].Document.Folder, "文档所在目录");
+
+            string longDoc = Path.Combine(otherDir, "long.txt");
+            File.WriteAllText(longDoc, new string('甲', 300) + "关键目标" + new string('乙', 300), new UTF8Encoding(false));
+            snapshot = indexer.RefreshAsync().GetAwaiter().GetResult();
+            hit = SearchEngine.Search(snapshot, "关键目标");
+            Assert.Equal(1, hit.TotalMatched, "长文档命中");
+            var longHit = hit.Hits[0];
+            Assert.Equal("…", longHit.Segments[0].Text, "开头省略号");
+            Assert.Equal("…", longHit.Segments[^1].Text, "结尾省略号");
+            Assert.True(longHit.Segments.Any(s => s.IsMatch && s.Text == "关键目标"), "长文档高亮");
+            Assert.InRange(longHit.SnippetText.Length, 100, 156, "摘要长度受窗口限制");
+
+            var limited = SearchEngine.Search(snapshot, "ClickFlow", maxHits: 2);
+            Assert.Equal(2, limited.Hits.Count, "maxHits 限制条数");
+            Assert.Equal(4, limited.TotalMatched, "TotalMatched 不受 maxHits 影响");
+            Assert.True(limited.Truncated, "Truncated 标记");
+
+            var terms = SearchQuery.Parse("  ClickFlow   \"季度 计划\"  clickflow “中文 短语” ");
+            Assert.Equal(3, terms.Count, "查询解析去重与短语");
+            Assert.Equal("ClickFlow", terms[0], "首个关键词");
+            Assert.Equal("季度 计划", terms[1], "英文引号短语保留空格");
+            Assert.Equal("中文 短语", terms[2], "中文引号短语");
+            Assert.Equal(0, SearchQuery.Parse("   ").Count, "空查询");
+            Assert.Equal(0, SearchQuery.Parse("\"\"").Count, "空短语忽略");
+
+            File.WriteAllText(Path.Combine(docsDir, "a.txt"), "ClickFlow 项目验收报告：新增增量更新标记。", new UTF8Encoding(false));
+            File.Delete(Path.Combine(docsDir, "c.pdf"));
+            File.WriteAllText(Path.Combine(otherDir, "new.txt"), "新增文件 增量更新标记", new UTF8Encoding(false));
+            var progress2 = new List<SearchIndexProgress>();
+            snapshot = indexer.RefreshAsync(rebuild: false, p => progress2.Add(p)).GetAwaiter().GetResult();
+            var extractEvents = progress2.Where(p => !p.Scanning).ToList();
+            Assert.True(extractEvents.Count > 0 && extractEvents.All(p => p.ToExtract == 2), "增量只解析变化的 2 个文件");
+            Assert.Equal(7, snapshot.Documents.Count, "增量后文档数");
+            Assert.Equal(0, SearchEngine.Search(snapshot, "pdf body").TotalMatched, "删除文件的旧内容不再命中");
+            Assert.Equal(2, SearchEngine.Search(snapshot, "增量更新标记").TotalMatched, "修改与新增文件均可搜");
+            Assert.Equal(0, SearchEngine.Search(snapshot, "交付包含连点器").TotalMatched, "修改前的旧内容不再命中");
+
+            var progress3 = new List<SearchIndexProgress>();
+            snapshot = indexer.RefreshAsync(false, p => progress3.Add(p)).GetAwaiter().GetResult();
+            Assert.True(progress3.Where(p => !p.Scanning).All(p => p.ToExtract == 0), "无变化时不重新解析");
+
+            folders.Remove(otherDir);
+            snapshot = indexer.RefreshAsync().GetAwaiter().GetResult();
+            Assert.Equal(0, SearchEngine.Search(snapshot, "协同办公").TotalMatched, "移除目录后不再命中");
+            Assert.Equal(0, SearchEngine.Search(snapshot, "新增文件").TotalMatched, "移除目录内的新增文件也不再命中");
+            Assert.Equal(4, snapshot.Documents.Count, "移除目录后剩余文档数");
+            int contentFiles = Directory.GetFiles(store.ContentDirectory).Length;
+            Assert.Equal(4, contentFiles, "孤立内容文件被清理");
+
+            File.WriteAllText(store.IndexFilePath, "{ broken");
+            var store2 = new SearchIndexStore(storeDir);
+            var indexer2 = new SearchIndexer(store2, () => folders, legacy);
+            var snapshot2 = indexer2.RefreshAsync().GetAwaiter().GetResult();
+            Assert.Equal(4, snapshot2.Documents.Count, "索引文件损坏后重新解析");
+            Assert.Equal(1, snapshot2.NoTextCount, "重建后 NoText 数");
+            Assert.Equal(1, snapshot2.FailedCount, "重建后 Failed 数");
+
+            var progress4 = new List<SearchIndexProgress>();
+            snapshot2 = indexer2.RefreshAsync(rebuild: true, p => progress4.Add(p)).GetAwaiter().GetResult();
+            Assert.Equal(4, snapshot2.Documents.Count, "全量重建文档数");
+            Assert.True(progress4.Any(p => p.ToExtract == 6), "全量重建时解析全部 6 个文件");
+        }
+        finally
+        {
+            try { Directory.Delete(root, true); } catch { }
+        }
+    }
+
+    private static void TestSearchFolderSettings()
+    {
+        var settings = new AppSettings();
+        Assert.Equal(0, settings.SearchFolders.Count, "默认搜索目录为空");
+        Assert.False(settings.SearchFoldersInitialized, "默认未初始化标记");
+
+        Assert.True(settings.AddSearchFolder(@"C:\Docs\"), "添加搜索目录");
+        Assert.False(settings.AddSearchFolder(@"c:\docs"), "重复目录（忽略大小写与末尾分隔符）");
+        Assert.True(settings.AddSearchFolder(@"D:\Work\项目\"), "添加第二个目录");
+        Assert.Equal(@"C:\Docs", settings.SearchFolders[0], "目录规范化");
+        Assert.Equal(@"D:\Work\项目", settings.SearchFolders[1], "第二个目录规范化");
+        Assert.False(settings.AddSearchFolder("   "), "空白目录被忽略");
+
+        var clone = settings.Clone();
+        clone.SearchFoldersInitialized = true;
+        clone.AddSearchFolder(@"E:\Extra");
+        Assert.Equal(2, settings.SearchFolders.Count, "克隆修改不影响原对象");
+        Assert.Equal(3, clone.SearchFolders.Count, "克隆包含搜索目录");
+        Assert.False(settings.SearchFoldersInitialized, "克隆标记独立");
+
+        Assert.True(settings.RemoveSearchFolder(@"c:/docs"), "移除目录忽略大小写与分隔符");
+        Assert.False(settings.RemoveSearchFolder(@"C:\Docs"), "重复移除返回 false");
+        Assert.Equal(1, settings.SearchFolders.Count, "移除后数量");
+        Assert.Equal("D:\\Work\\项目", settings.SearchFolders[0], "剩余目录");
+
+        // 连字符上限
+        var many = new AppSettings();
+        for (int i = 0; i < AppSettings.MaxSearchFolders + 5; i++)
+            many.AddSearchFolder($@"C:\dir-{i}");
+        Assert.Equal(AppSettings.MaxSearchFolders, many.SearchFolders.Count, "搜索目录数量上限");
+        Assert.False(many.AddSearchFolder(@"C:\overflow"), "超过上限拒绝添加");
+
+        string dir = Path.Combine(Path.GetTempPath(), "clickflow-search-settings-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string path = Path.Combine(dir, "settings.json");
+            settings.SearchFoldersInitialized = true;
+            SettingsStore.Save(settings, path);
+            var loaded = SettingsStore.Load(path);
+            Assert.True(loaded.SearchFoldersInitialized, "设置往返保留初始化标记");
+            Assert.Equal(1, loaded.SearchFolders.Count, "设置往返保留搜索目录");
+            Assert.Equal("D:\\Work\\项目", loaded.SearchFolders[0], "设置往返目录路径");
+
+            File.WriteAllText(path, """{"SearchFolders":[null,"  ","C:\\Docs\\","c:\\docs","D:\\X\\","bad\u0000path"],"SearchFoldersInitialized":true}""");
+            var cleaned = SettingsStore.Load(path);
+            Assert.Equal(2, cleaned.SearchFolders.Count, "加载时清洗重复与非法目录");
+            Assert.Equal(@"C:\Docs", cleaned.SearchFolders[0], "清洗后保留首个规范化目录");
+            Assert.True(cleaned.SearchFoldersInitialized, "清洗不影响初始化标记");
+
+            File.WriteAllText(path, """{"MinimizeOnStart":true}""");
+            var legacy = SettingsStore.Load(path);
+            Assert.Equal(0, legacy.SearchFolders.Count, "旧版设置缺少搜索目录字段时为空");
+            Assert.False(legacy.SearchFoldersInitialized, "旧版设置未初始化");
+
+            string indexDir = AppPaths.ResolveSearchIndexDirectory(dir);
+            Assert.Equal(Path.Combine(Path.GetFullPath(dir), "ClickFlow", "search-index"), indexDir, "索引目录解析");
         }
         finally
         {

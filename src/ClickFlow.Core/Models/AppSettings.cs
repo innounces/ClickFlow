@@ -62,6 +62,7 @@ public sealed class RecentMacroEntry
 public sealed class AppSettings
 {
     public const int MaxRecentFiles = 8;
+    public const int MaxSearchFolders = 32;
 
     public HotkeySettings Hotkeys { get; set; } = new();
     public bool MinimizeOnStart { get; set; } = true;
@@ -70,7 +71,51 @@ public sealed class AppSettings
     /// <summary>最近使用的录制文件，索引 0 为最新。</summary>
     public List<RecentMacroEntry> RecentFiles { get; set; } = new();
 
+    /// <summary>全文搜索的搜索范围（文件夹绝对路径，按用户添加顺序保存）。</summary>
+    public List<string> SearchFolders { get; set; } = new();
+
+    /// <summary>是否已经用默认目录（文档 / 桌面 / 下载）初始化过搜索范围；用户清空后不再自动添加。</summary>
+    public bool SearchFoldersInitialized { get; set; }
+
     public static AppSettings Defaults() => new();
+
+    /// <summary>添加搜索文件夹（规范化为绝对路径、去重、限制数量）；返回是否实际添加。</summary>
+    public bool AddSearchFolder(string? folder)
+    {
+        string? normalized = NormalizeFolderPath(folder);
+        if (normalized == null) return false;
+        SearchFolders ??= new List<string>();
+        if (SearchFolders.Count >= MaxSearchFolders) return false;
+        if (SearchFolders.Any(f => string.Equals(f, normalized, StringComparison.OrdinalIgnoreCase))) return false;
+        SearchFolders.Add(normalized);
+        return true;
+    }
+
+    /// <summary>移除搜索文件夹；返回是否找到并移除。</summary>
+    public bool RemoveSearchFolder(string? folder)
+    {
+        string? normalized = NormalizeFolderPath(folder);
+        if (normalized == null || SearchFolders == null) return false;
+        return SearchFolders.RemoveAll(f => string.Equals(f, normalized, StringComparison.OrdinalIgnoreCase)) > 0;
+    }
+
+    /// <summary>去掉末尾目录分隔符（驱动器根目录如 D:\ 保留）。</summary>
+    public static string? NormalizeFolderPath(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder)) return null;
+        try
+        {
+            string full = System.IO.Path.GetFullPath(folder.Trim());
+            string root = System.IO.Path.GetPathRoot(full) ?? "";
+            if (!string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
+                full = full.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
+            return full.Length == 0 ? null : full;
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
     /// <summary>把录制文件放到最近列表最前面（按路径去重、数量封顶）。</summary>
     public void TouchRecentMacro(string? path, string? name)
@@ -113,6 +158,19 @@ public sealed class AppSettings
             }
         }
         RecentFiles = cleaned;
+
+        var folders = new List<string>();
+        if (SearchFolders != null)
+        {
+            foreach (string folder in SearchFolders)
+            {
+                string? normalized = NormalizeFolderPath(folder);
+                if (normalized == null || folders.Contains(normalized, StringComparer.OrdinalIgnoreCase)) continue;
+                folders.Add(normalized);
+                if (folders.Count >= MaxSearchFolders) break;
+            }
+        }
+        SearchFolders = folders;
     }
 
     private void TrimRecentFiles()
@@ -142,7 +200,9 @@ public sealed class AppSettings
         RecentFiles = (RecentFiles ?? new List<RecentMacroEntry>())
             .Where(e => e != null)
             .Select(e => new RecentMacroEntry { Path = e.Path, Name = e.Name })
-            .ToList()
+            .ToList(),
+        SearchFolders = (SearchFolders ?? new List<string>()).Where(f => !string.IsNullOrWhiteSpace(f)).ToList(),
+        SearchFoldersInitialized = SearchFoldersInitialized
     };
 }
 

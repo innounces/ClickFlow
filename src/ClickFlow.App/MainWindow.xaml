@@ -156,6 +156,13 @@
                                     <TextBlock Text="录制回放" Margin="11,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
+                            <RadioButton x:Name="NavSearch" Style="{StaticResource NavRadioStyle}" GroupName="MainNav" Checked="Nav_Checked" Tag="Search">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconSearch}" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                    <TextBlock Text="全文搜索" Margin="11,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
                         </StackPanel>
 
                         <!-- Sidebar tip card -->
@@ -211,7 +218,7 @@
                                     </Button>
                                 </StackPanel>
                             </Border>
-                            <TextBlock Text="ClickFlow v1.0.0" FontSize="11" Foreground="#4E5F7C" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+                            <TextBlock Text="ClickFlow v1.2.0" FontSize="11" Foreground="#4E5F7C" HorizontalAlignment="Center" Margin="0,0,0,14"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -721,6 +728,284 @@
                                                 <TextBlock x:Name="PlaybackTimeText" Text="00:00.0 / 00:00.0" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="#64748B"/>
                                                 <TextBlock x:Name="PlaybackPercentText" Text="0%" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="#64748B" HorizontalAlignment="Right"/>
                                             </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Grid>
+
+                    <!-- ===================== SEARCH PAGE ===================== -->
+                    <Grid x:Name="SearchPage" Margin="28,22,28,24" Visibility="Collapsed">
+                        <Grid.Resources>
+                            <Style x:Key="SearchResultItemStyle" TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="3,1"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Bd" Background="Transparent" CornerRadius="10" BorderThickness="1" BorderBrush="Transparent" SnapsToDevicePixels="True">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="#F7F9FC"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="#F5F8FF"/>
+                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#D9E3FF"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                            <Style x:Key="SearchRowButtonStyle" TargetType="Button" BasedOn="{StaticResource GhostButtonStyle}">
+                                <Setter Property="Height" Value="28"/>
+                                <Setter Property="Padding" Value="8,0"/>
+                                <Setter Property="FontSize" Value="12"/>
+                                <Setter Property="Foreground" Value="#475569"/>
+                            </Style>
+                        </Grid.Resources>
+
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Header -->
+                        <Grid Grid.Row="0" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="全文搜索" Style="{StaticResource PageTitleStyle}"/>
+                                <TextBlock Text="按内容检索本地 PDF / Word / Excel / PPT / Markdown 文档，支持多关键词与摘要高亮" Style="{StaticResource PageSubtitleStyle}"/>
+                            </StackPanel>
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="White"
+                                    BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="12,6">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="SearchIndexDot" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="SearchIndexPillText" Text="索引尚未建立" FontSize="12.5" FontWeight="SemiBold" Foreground="#64748B" Margin="7,0,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Search bar -->
+                        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="10,8" CornerRadius="14" Margin="0,0,0,14">
+                            <Border CornerRadius="10" BorderThickness="1" Padding="2">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="Transparent"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=SearchBox}" Value="True">
+                                                <Setter Property="BorderBrush" Value="#C7D4FF"/>
+                                                <Setter Property="Background" Value="#F8FAFF"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Width="38" Height="38" CornerRadius="11" Background="#EEF2FF" VerticalAlignment="Center">
+                                        <Path Data="{StaticResource IconSearch}" Width="17" Height="17" Stretch="Uniform" Fill="#3B5BFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <Grid Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="SearchPlaceholder" Text="输入关键词搜索文档内容，多个关键词用空格分隔（同时命中），引号可锁定短语…"
+                                                   FontSize="14.5" Foreground="#94A3B8" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+                                        <TextBox x:Name="SearchBox" Background="Transparent" BorderThickness="0" FontSize="15" Foreground="#0F172A"
+                                                 CaretBrush="#3B5BFF" SelectionBrush="#C7D4FF" VerticalContentAlignment="Center" Padding="4,0" Height="38"
+                                                 TextChanged="SearchBox_TextChanged" KeyDown="SearchBox_KeyDown"/>
+                                    </Grid>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="SearchClearButton" Style="{StaticResource GhostButtonStyle}" Height="34" Padding="8,0"
+                                                Visibility="Collapsed" Click="SearchClear_Click" ToolTip="清空搜索（Esc）">
+                                            <Path Data="{StaticResource IconClose}" Width="11" Height="11" Stretch="Uniform" Fill="#64748B" VerticalAlignment="Center"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </Border>
+
+                        <!-- Main content -->
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="18"/>
+                                <ColumnDefinition Width="318"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Results card -->
+                            <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="0" ClipToBounds="True">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid Grid.Row="0" Margin="20,15,18,9">
+                                        <TextBlock x:Name="SearchSummaryText" Text="输入关键词开始搜索" Style="{StaticResource HintStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,220,0"/>
+                                        <TextBlock x:Name="SearchSortHint" Text="" Style="{StaticResource HintStyle}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    </Grid>
+
+                                    <Grid Grid.Row="1" Margin="8,0,6,8">
+                                        <ListBox x:Name="SearchResultList" Background="Transparent" BorderThickness="0" Padding="0" Margin="0"
+                                                 ItemContainerStyle="{StaticResource SearchResultItemStyle}"
+                                                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+                                                 Focusable="False" SelectionMode="Single" MouseDoubleClick="SearchResultList_MouseDoubleClick">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="12,11,10,11">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Grid.Column="0" Background="{Binding BadgeBackground}" CornerRadius="8" Width="42" Height="42" VerticalAlignment="Top" Margin="0,1,12,0">
+                                                            <TextBlock Text="{Binding BadgeText}" Foreground="{Binding BadgeForeground}" FontSize="10.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                                                <Border Grid.Column="1" Background="{Binding CountBadgeBackground}" CornerRadius="7" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding MatchText}" Foreground="{Binding CountBadgeForeground}" FontSize="11" FontWeight="SemiBold"/>
+                                                                </Border>
+                                                            </Grid>
+                                                            <TextBlock Text="{Binding Folder}" FontSize="11.5" Foreground="#94A3B8" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                                            <controls:HighlightTextBlock Segments="{Binding Segments}" Visibility="{Binding SnippetVisibility}"
+                                                                                         FontSize="12.5" Foreground="#475569" LineHeight="20" Margin="0,6,0,0" MaxHeight="40"
+                                                                                         TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding SnippetTooltip}"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="10,0,0,0">
+                                                            <Button Style="{StaticResource SearchRowButtonStyle}" Tag="{Binding}" Click="SearchOpenFile_Click" ToolTip="用默认程序打开">
+                                                                <TextBlock Text="打开" FontSize="12"/>
+                                                            </Button>
+                                                            <Button Style="{StaticResource SearchRowButtonStyle}" Tag="{Binding}" Click="SearchRevealFile_Click" Margin="6,0,0,0" ToolTip="在资源管理器中定位">
+                                                                <TextBlock Text="定位" FontSize="12"/>
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+
+                                        <!-- Empty / hint state -->
+                                        <Grid x:Name="SearchEmptyState" Background="White">
+                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,18">
+                                                <Border x:Name="SearchEmptyBadge" Width="68" Height="68" CornerRadius="34" Background="#EEF2FF" HorizontalAlignment="Center">
+                                                    <Path x:Name="SearchEmptyIcon" Data="{StaticResource IconSearch}" Width="28" Height="28" Stretch="Uniform" Fill="#3B5BFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock x:Name="SearchEmptyTitle" Text="正在初始化…" FontSize="15.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,15,0,0"/>
+                                                <TextBlock x:Name="SearchEmptyDesc" Text="" FontSize="12.5" Foreground="#64748B" HorizontalAlignment="Center" Margin="0,8,0,0" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="460"/>
+                                                <TextBlock x:Name="SearchEmptyDesc2" Text="" FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,5,0,0" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="460"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <!-- Scope & index card -->
+                            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                <StackPanel Margin="0,0,4,0">
+                                    <Border Style="{StaticResource CardStyle}" Padding="18">
+                                        <StackPanel>
+                                            <TextBlock Text="搜索范围" Style="{StaticResource CardTitleStyle}"/>
+                                            <TextBlock Text="递归索引所选文件夹内的文档，可随时增删" Style="{StaticResource HintStyle}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+
+                                            <Border Background="#F8FAFC" BorderBrush="#EEF2F7" BorderThickness="1" CornerRadius="10" Margin="0,12,0,0" Padding="4,2">
+                                                <Grid>
+                                                    <ScrollViewer MaxHeight="196" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                        <ItemsControl x:Name="SearchFolderList">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Grid Margin="8,7,4,7">
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="*"/>
+                                                                            <ColumnDefinition Width="Auto"/>
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <StackPanel VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold" Foreground="#1E293B" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                                                            <TextBlock Text="{Binding Path}" FontSize="10.5" Foreground="#94A3B8" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}" Margin="0,2,0,0"/>
+                                                                        </StackPanel>
+                                                                        <Button Grid.Column="1" Style="{StaticResource GhostButtonStyle}" Height="26" Width="26" Padding="0" Tag="{Binding Path}"
+                                                                                Click="SearchRemoveFolder_Click" ToolTip="移除该文件夹" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                                            <Path Data="{StaticResource IconClose}" Width="10" Height="10" Stretch="Uniform" Fill="#94A3B8" VerticalAlignment="Center"/>
+                                                                        </Button>
+                                                                    </Grid>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </ScrollViewer>
+                                                    <TextBlock x:Name="SearchFolderEmpty" Text="尚未添加文件夹" Style="{StaticResource HintStyle}" HorizontalAlignment="Center" Margin="0,20" Visibility="Collapsed"/>
+                                                </Grid>
+                                            </Border>
+
+                                            <Button x:Name="SearchAddFolderButton" Style="{StaticResource SecondaryButtonStyle}" Height="38" Margin="0,10,0,0" Click="SearchAddFolder_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{StaticResource IconFolder}" Width="13" Height="13" Stretch="Uniform" Fill="#1E293B" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="添加文件夹…" FontSize="13" FontWeight="SemiBold" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Border Height="1" Background="#EDF1F7" Margin="0,16,0,12"/>
+
+                                            <TextBlock Text="索引状态" Style="{StaticResource CardTitleStyle}"/>
+                                            <Grid Margin="0,10,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="已索引" Style="{StaticResource HintStyle}"/>
+                                                    <TextBlock x:Name="SearchStatIndexed" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="17" FontWeight="SemiBold" Foreground="#1E293B" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="无文字" Style="{StaticResource HintStyle}"/>
+                                                    <TextBlock x:Name="SearchStatNoText" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="17" FontWeight="SemiBold" Foreground="#64748B" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="无法解析" Style="{StaticResource HintStyle}"/>
+                                                    <TextBlock x:Name="SearchStatFailed" Text="0" FontFamily="{StaticResource MonoFont}" FontSize="17" FontWeight="SemiBold" Foreground="#64748B" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <TextBlock x:Name="SearchIndexDetailText" Text="索引尚未建立" Style="{StaticResource HintStyle}" Margin="0,10,0,0" TextWrapping="Wrap" LineHeight="18"/>
+                                            <Grid Margin="0,12,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Button x:Name="SearchRefreshButton" Grid.Column="0" Style="{StaticResource SecondaryButtonStyle}" Height="36" Click="SearchRefresh_Click" ToolTip="只检查新增、修改和删除的文件">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Path Data="{StaticResource IconRefresh}" Width="12" Height="12" Stretch="Uniform" Fill="#1E293B" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="刷新索引" FontSize="12.5" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button x:Name="SearchRebuildButton" Grid.Column="2" Style="{StaticResource GhostButtonStyle}" Height="36" Click="SearchRebuild_Click" ToolTip="清空索引并重新解析所有文件">
+                                                    <TextBlock Text="全量重建" FontSize="12.5"/>
+                                                </Button>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="#EEF3FF" BorderBrush="#D9E3FF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,14,0,0">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconInfo}" Width="14" Height="14" Stretch="Uniform" Fill="#3B5BFF" VerticalAlignment="Center"/>
+                                                <TextBlock Text="支持的文档格式" FontSize="12" FontWeight="SemiBold" Foreground="#3454F5" Margin="6,0,0,0"/>
+                                            </StackPanel>
+                                            <TextBlock Text="PDF、Word (.docx / .doc)、Excel (.xlsx / .xlsm / .xls)、PowerPoint (.pptx / .ppt)、Markdown、txt / log / csv。索引只在本机生成，文档内容不会上传；扫描件 PDF 等无文字层的文件会记为「无文字」。"
+                                                       FontSize="11.5" Foreground="#4B5F92" TextWrapping="Wrap" LineHeight="18" Margin="0,6,0,0"/>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>

@@ -12,8 +12,8 @@
     <RootNamespace>ClickFlow.App</RootNamespace>
     <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.1.0</Version>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.2.0</Version>
+    <FileVersion>1.2.0.0</FileVersion>
     <Product>ClickFlow</Product>
     <AssemblyTitle>ClickFlow 桌面自动化</AssemblyTitle>
     <Description>桌面连点与键鼠录制回放工具</Description>

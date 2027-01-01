@@ -15,6 +15,14 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // 旧版 Office 解析子进程（由全文索引用 LegacyOfficeExtractor 启动）：不显示窗口、不占用单实例互斥量
+        if (e.Args.Length >= 1 && string.Equals(e.Args[0], LegacyOfficeExtractor.CommandSwitch, StringComparison.OrdinalIgnoreCase))
+        {
+            int exitCode = e.Args.Length >= 3 ? LegacyOfficeExtractor.RunChild(e.Args[1], e.Args[2]) : 2;
+            Shutdown(exitCode);
+            return;
+        }
+
         _singleInstanceMutex = new Mutex(true, @"Local\ClickFlow.SingleInstance", out _ownsMutex);
         if (!_ownsMutex)
         {

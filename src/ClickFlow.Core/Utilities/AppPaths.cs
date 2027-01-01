@@ -30,6 +30,18 @@ public static class AppPaths
         return dir;
     }
 
+    /// <summary>全文搜索索引目录（元数据 + 文档正文内容），放在本机用户数据目录，不随漫游配置同步。</summary>
+    public static string SearchIndexDirectory => ResolveSearchIndexDirectory(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
+    /// <summary>根据给定的本地应用数据目录解析全文索引目录（便于测试）。</summary>
+    public static string ResolveSearchIndexDirectory(string localAppDataDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(localAppDataDirectory))
+            localAppDataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(Path.GetFullPath(localAppDataDirectory), "ClickFlow", "search-index");
+    }
+
     /// <summary>判断文件是否位于默认录制目录中。</summary>
     public static bool IsInRecordingsDirectory(string path)
     {

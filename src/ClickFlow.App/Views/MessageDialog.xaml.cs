@@ -21,7 +21,7 @@ public partial class MessageDialog : Window
         InitializeComponent();
     }
 
-    /// <summary>两按钮确认框：返回是否点击了主按钮（次按钮 / 取消 / Esc 均返回 false）。</summary>
+    /// <summary>两按钮确认框：primaryText 为主按钮，secondaryText 为取消按钮文字（为 null 时只显示主按钮）。返回是否点击了主按钮。</summary>
     public static bool Show(
         Window? owner,
         string title,
@@ -31,29 +31,30 @@ public partial class MessageDialog : Window
         bool danger = false,
         bool warning = false)
     {
-        return ShowCore(owner, title, message, primaryText, secondaryText, cancelText: null, danger, warning) == DialogChoice.Primary;
+        return RunDialog(owner, title, message, primaryText, choiceText: null, cancelText: secondaryText, danger, warning) == DialogChoice.Primary;
     }
 
-    /// <summary>最多三按钮的选择框：主按钮 / 次按钮（可为 null）/ 取消。</summary>
+    /// <summary>最多三按钮的选择框：primary 为主按钮，secondaryText 为中间按钮（可为 null），cancelText 为取消按钮（默认「取消」）。</summary>
     public static DialogChoice ShowChoice(
         Window? owner,
         string title,
         string message,
         string primaryText,
         string? secondaryText = null,
-        string? cancelText = null,
+        string? cancelText = "取消",
         bool danger = false,
         bool warning = false)
     {
-        return ShowCore(owner, title, message, primaryText, secondaryText, cancelText, danger, warning);
+        string? effectiveCancel = secondaryText != null ? (cancelText ?? "取消") : cancelText;
+        return RunDialog(owner, title, message, primaryText, choiceText: secondaryText, cancelText: effectiveCancel, danger, warning);
     }
 
-    private static DialogChoice ShowCore(
+    private static DialogChoice RunDialog(
         Window? owner,
         string title,
         string message,
         string primaryText,
-        string? secondaryText,
+        string? choiceText,
         string? cancelText,
         bool danger,
         bool warning)
@@ -65,23 +66,23 @@ public partial class MessageDialog : Window
         dialog.ConfirmButton.Content = primaryText;
         dialog.ConfirmButton.Style = (Style)dialog.FindResource(danger ? "RecordButtonStyle" : "PrimaryButtonStyle");
 
-        if (secondaryText == null)
+        if (choiceText == null)
         {
             dialog.ChoiceButton.Visibility = Visibility.Collapsed;
         }
         else
         {
-            dialog.ChoiceButton.Content = secondaryText;
+            dialog.ChoiceButton.Content = choiceText;
             dialog.ChoiceButton.Visibility = Visibility.Visible;
         }
 
-        if (secondaryText == null && cancelText == null)
+        if (cancelText == null)
         {
             dialog.CancelButton.Visibility = Visibility.Collapsed;
         }
         else
         {
-            dialog.CancelButton.Content = cancelText ?? "取消";
+            dialog.CancelButton.Content = cancelText;
         }
 
         if (warning || danger)
