@@ -164,6 +164,7 @@ public partial class MainWindow : Window
 
         // 默认录制目录：软件目录下的 recordings 文件夹（首次启动自动创建）
         RecordingsDirText.ToolTip = EnsureRecordingsDirectorySafe();
+        InitTray();
         RefreshHotkeyLabels();
         UpdateClickerVisuals();
         UpdateClickerIdleDisplay();
@@ -194,7 +195,7 @@ public partial class MainWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
-        Close();
+        ShowCloseChoice();
     }
 
     private void UpdateMaximizeIcon()
@@ -355,6 +356,14 @@ public partial class MainWindow : Window
     {
         if (_isClosing) return;
 
+        // 任务栏关闭、Alt+F4 等外部关闭途径：与点击标题栏 × 一致，先让用户选择退出还是最小化到托盘
+        if (!_exitRequested)
+        {
+            e.Cancel = true;
+            Dispatcher.BeginInvoke(new Action(ShowCloseChoice));
+            return;
+        }
+
         if (_activeTask != ActiveTask.None || _pickingCoordinate)
         {
             EnsureWindowVisibleForDialog();
@@ -368,6 +377,7 @@ public partial class MainWindow : Window
             bool confirmed = MessageDialog.Show(this, "任务仍在进行", message, "退出", "取消", danger: true, warning: true);
             if (!confirmed)
             {
+                _exitRequested = false;
                 e.Cancel = true;
                 return;
             }
@@ -382,6 +392,8 @@ public partial class MainWindow : Window
         try { _player.Stop(); } catch { }
         try { _hooks.Dispose(); } catch { }
         try { _hud.Close(); } catch { }
+        try { _tray?.Dispose(); } catch { }
+        _tray = null;
     }
 
     protected override void OnClosed(EventArgs e)
@@ -389,6 +401,8 @@ public partial class MainWindow : Window
         _isClosing = true;
         try { _hooks.Dispose(); } catch { }
         try { _hud.Close(); } catch { }
+        try { _tray?.Dispose(); } catch { }
+        _tray = null;
         base.OnClosed(e);
     }
 
@@ -559,6 +573,8 @@ public partial class MainWindow : Window
         {
             SetStatus(RecorderStatusText, RecorderStatusDot, "待录制", MutedBrush, "#64748B");
         }
+
+        UpdateTray();
     }
 
     private static void SetStatus(TextBlock textBlock, System.Windows.Shapes.Ellipse dot, string text, Brush dotBrush, string textHex)
@@ -629,6 +645,12 @@ public partial class MainWindow : Window
 
     private void EnsureWindowVisibleForDialog()
     {
+        if (_hiddenToTray)
+        {
+            _hiddenToTray = false;
+            Show();
+            WindowState = _preHiddenState == WindowState.Minimized ? WindowState.Normal : _preHiddenState;
+        }
         if (WindowState == WindowState.Minimized)
         {
             WindowState = _preMinimizedState == WindowState.Minimized ? WindowState.Normal : _preMinimizedState;
@@ -636,10 +658,12 @@ public partial class MainWindow : Window
         }
         Activate();
         WindowActivation.BringToForeground(this);
+        UpdateTray();
     }
 
     private void MinimizeForTask()
     {
+        if (_hiddenToTray) return;
         if (!_settings.MinimizeOnStart) return;
         if (WindowState == WindowState.Minimized) return;
         _preMinimizedState = WindowState;
@@ -649,6 +673,7 @@ public partial class MainWindow : Window
 
     private void MinimizeForPicker()
     {
+        if (_hiddenToTray) return;
         if (WindowState == WindowState.Minimized) return;
         _preMinimizedState = WindowState;
         _minimizedByUs = true;
@@ -657,6 +682,7 @@ public partial class MainWindow : Window
 
     private void RestoreAfterTask()
     {
+        if (_hiddenToTray) return;
         if (!_minimizedByUs) return;
         _minimizedByUs = false;
         if (WindowState == WindowState.Minimized)

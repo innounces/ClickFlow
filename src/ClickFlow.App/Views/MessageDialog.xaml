@@ -35,6 +35,8 @@
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
                 <Button x:Name="CancelButton" Content="取消" Style="{StaticResource SecondaryButtonStyle}"
                         Height="38" MinWidth="88" Margin="0,0,10,0" Click="Cancel_Click"/>
+                <Button x:Name="ChoiceButton" Content="" Style="{StaticResource SecondaryButtonStyle}"
+                        Height="38" MinWidth="88" Margin="0,0,10,0" Visibility="Collapsed" Click="Choice_Click"/>
                 <Button x:Name="ConfirmButton" Content="确定" Style="{StaticResource PrimaryButtonStyle}"
                         Height="38" MinWidth="96" Click="Confirm_Click"/>
             </StackPanel>

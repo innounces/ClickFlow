@@ -417,10 +417,12 @@ public partial class MainWindow
         else if (summary.Reason == RunStopReason.Completed)
         {
             ShowToast($"连点完成，共点击 {summary.Clicks:N0} 次", ToastKind.Success);
+            NotifyHidden("连点完成", $"共点击 {summary.Clicks:N0} 次。");
         }
         else
         {
             ShowToast($"已停止连点，共点击 {summary.Clicks:N0} 次", ToastKind.Info);
+            NotifyHidden("连点已停止", $"共点击 {summary.Clicks:N0} 次。");
         }
     }
 }

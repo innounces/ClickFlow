@@ -103,6 +103,7 @@ public partial class MainWindow
             UpdateStatusUi();
             UpdateHud();
             ShowToast("没有录制到任何操作，未生成录制", ToastKind.Info);
+            NotifyHidden("录制结束", "没有录制到任何操作，未生成录制。");
             return;
         }
 
@@ -120,6 +121,7 @@ public partial class MainWindow
         UpdateStatusUi();
         UpdateHud();
         ShowToast($"录制完成，共 {result.EventCount:N0} 个事件", ToastKind.Success);
+        NotifyHidden("录制完成", $"共 {result.EventCount:N0} 个事件，打开主窗口可保存或回放。");
     }
 
     private void PollRecordingEvents()
@@ -293,39 +295,14 @@ public partial class MainWindow
         };
         if (dialog.ShowDialog(this) != true) return;
 
-        MacroRecording loaded;
-        try
+        if (!TryReadMacroFile(dialog.FileName, out var loaded, out string error))
         {
-            loaded = MacroSerializer.Load(dialog.FileName);
-        }
-        catch (MacroFormatException ex)
-        {
-            MessageDialog.ShowError(this, "无法打开录制文件", ex.Message);
-            return;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            MessageDialog.ShowError(this, "无法打开录制文件", "读取文件失败：" + ex.Message);
-            return;
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("OpenRecording", ex);
-            MessageDialog.ShowError(this, "无法打开录制文件", "读取文件时发生错误：" + ex.Message);
+            MessageDialog.ShowError(this, "无法打开录制文件", error);
             return;
         }
 
-        _clickerCompletedLatch = false;
-        _macro = loaded;
-        _currentMacroPath = dialog.FileName;
-        _macroDirty = false;
-
-        LoadTimelineFromMacro(loaded, tail: false);
-        ResetPlaybackUi();
-        UpdateMacroUi();
-        UpdatePlaybackPlan();
-        UpdateControlsState();
-        UpdateStatusUi();
+        ApplyLoadedMacro(loaded, dialog.FileName);
+        TouchRecentMacro(dialog.FileName, loaded.Name);
         ShowToast($"已加载「{loaded.Name}」，共 {loaded.EventCount:N0} 个事件", ToastKind.Success);
 
         string? screenError = MacroValidator.ValidateForScreen(loaded, ScreenMetrics.GetVirtualScreen());
@@ -334,6 +311,48 @@ public partial class MainWindow
             MessageDialog.Show(this, "提示：屏幕范围不匹配",
                 "文件已加载，但当前无法直接回放：\n\n" + screenError, "知道了", null, warning: true);
         }
+    }
+
+    /// <summary>读取录制文件；失败时返回中文错误信息，不抛出异常。</summary>
+    private static bool TryReadMacroFile(string path, out MacroRecording macro, out string error)
+    {
+        try
+        {
+            macro = MacroSerializer.Load(path);
+            error = string.Empty;
+            return true;
+        }
+        catch (MacroFormatException ex)
+        {
+            error = ex.Message;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error = "读取文件失败：" + ex.Message;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("TryReadMacroFile", ex);
+            error = "读取文件时发生错误：" + ex.Message;
+        }
+        macro = null!;
+        return false;
+    }
+
+    /// <summary>把已读取的录制内容切换为当前宏，并刷新全部相关界面状态。</summary>
+    private void ApplyLoadedMacro(MacroRecording loaded, string path)
+    {
+        _clickerCompletedLatch = false;
+        _macro = loaded;
+        _currentMacroPath = path;
+        _macroDirty = false;
+
+        LoadTimelineFromMacro(loaded, tail: false);
+        ResetPlaybackUi();
+        UpdateMacroUi();
+        UpdatePlaybackPlan();
+        UpdateControlsState();
+        UpdateStatusUi();
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -383,6 +402,7 @@ public partial class MainWindow
         _macroDirty = false;
         UpdateMacroUi();
         UpdateControlsState();
+        TouchRecentMacro(path, _macro.Name);
         ShowToast($"已保存到 {AppPaths.GetDisplayPath(path)}", ToastKind.Success);
     }
 
@@ -634,10 +654,12 @@ public partial class MainWindow
         else if (summary.Reason == PlaybackStopReason.Completed)
         {
             ShowToast($"回放完成，共 {summary.LoopsCompleted} 轮 · {summary.EventsPlayed:N0} 个事件", ToastKind.Success);
+            NotifyHidden("回放完成", $"共 {summary.LoopsCompleted} 轮 · {summary.EventsPlayed:N0} 个事件。");
         }
         else
         {
             ShowToast($"已停止回放，完成 {summary.LoopsCompleted} 轮", ToastKind.Info);
+            NotifyHidden("回放已停止", $"完成 {summary.LoopsCompleted} 轮。");
         }
     }
 }

@@ -26,6 +26,7 @@ internal static class Program
             Run("MacroBuilder timeline & coalescing", TestMacroBuilder);
             Run("MacroSerializer round-trip & validation", TestMacroSerializer);
             Run("SettingsStore & hotkey validation", TestSettings);
+            Run("Recent macro files", TestRecentFiles);
             Run("AppPaths recordings directory", TestAppPaths);
             Run("MacroValidator screen bounds", TestMacroValidator);
             Run("ClickerEngine count mode & precision", TestClickerCount);
@@ -257,6 +258,75 @@ internal static class Program
 
             var missing = SettingsStore.Load(Path.Combine(dir, "missing.json"));
             Assert.Equal(0, missing.Hotkeys.Validate().Count, "缺失文件返回默认设置");
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    private static void TestRecentFiles()
+    {
+        var fresh = AppSettings.Defaults();
+        Assert.Equal(0, fresh.RecentFiles.Count, "默认最近文件为空");
+
+        fresh.TouchRecentMacro(@"C:\macros\a.clickflow.json", "宏 A");
+        fresh.TouchRecentMacro(@"C:\macros\b.clickflow.json", "");
+        fresh.TouchRecentMacro(@"C:\macros\c.clickflow.json", "  宏 C  ");
+        Assert.Equal(3, fresh.RecentFiles.Count, "最近文件数量");
+        Assert.Equal(@"C:\macros\c.clickflow.json", fresh.RecentFiles[0].Path, "最新文件排最前");
+        Assert.Equal("宏 C", fresh.RecentFiles[0].Name, "名称去除首尾空白");
+        Assert.Equal("b.clickflow.json", fresh.RecentFiles[1].Name, "空名称回退为文件名");
+
+        fresh.TouchRecentMacro(@"c:\MACROS\A.clickflow.json", "宏 A 改名");
+        Assert.Equal(3, fresh.RecentFiles.Count, "重复路径不新增条目");
+        Assert.Equal(@"c:\MACROS\A.clickflow.json", fresh.RecentFiles[0].Path, "重复路径移到最前");
+        Assert.Equal("宏 A 改名", fresh.RecentFiles[0].Name, "重复路径使用新名称");
+
+        for (int i = 0; i < 12; i++)
+            fresh.TouchRecentMacro($@"C:\macros\many-{i}.clickflow.json", $"宏 {i}");
+        Assert.Equal(AppSettings.MaxRecentFiles, fresh.RecentFiles.Count, "最近文件数量上限");
+        Assert.Equal(@"C:\macros\many-11.clickflow.json", fresh.RecentFiles[0].Path, "封顶后最新文件保留");
+        Assert.Equal(@"C:\macros\many-4.clickflow.json", fresh.RecentFiles[^1].Path, "封顶后最早文件被丢弃");
+
+        Assert.True(fresh.RemoveRecentMacro(@"C:\MACROS\MANY-5.clickflow.json"), "按路径忽略大小写移除");
+        Assert.False(fresh.RemoveRecentMacro(@"C:\macros\missing.clickflow.json"), "移除不存在的条目返回 false");
+        Assert.Equal(AppSettings.MaxRecentFiles - 1, fresh.RecentFiles.Count, "移除后数量减少");
+
+        fresh.TouchRecentMacro("   ", "空路径");
+        Assert.Equal(AppSettings.MaxRecentFiles - 1, fresh.RecentFiles.Count, "空路径被忽略");
+
+        var clone = fresh.Clone();
+        clone.TouchRecentMacro(@"C:\macros\clone-only.clickflow.json", "克隆");
+        Assert.Equal(AppSettings.MaxRecentFiles - 1, fresh.RecentFiles.Count, "克隆修改不影响原对象");
+        Assert.Equal(@"C:\macros\clone-only.clickflow.json", clone.RecentFiles[0].Path, "克隆包含最近文件");
+        Assert.True(!ReferenceEquals(fresh.RecentFiles[0], clone.RecentFiles[0]), "克隆条目为独立对象");
+
+        string dir = Path.Combine(Path.GetTempPath(), "clickflow-recent-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string path = Path.Combine(dir, "settings.json");
+            var settings = new AppSettings();
+            settings.TouchRecentMacro(@"C:\macros\x.clickflow.json", "宏 X");
+            settings.TouchRecentMacro(@"C:\macros\y.clickflow.json", "宏 Y");
+            SettingsStore.Save(settings, path);
+            var loaded = SettingsStore.Load(path);
+            Assert.Equal(2, loaded.RecentFiles.Count, "设置往返保留最近文件");
+            Assert.Equal("宏 Y", loaded.RecentFiles[0].Name, "设置往返保留顺序与名称");
+
+            File.WriteAllText(path, """
+                {"RecentFiles":[null,{"Path":"  ","Name":"空"},{"Path":"C:\\m\\a.json","Name":""},{"Path":"C:\\m\\A.json","Name":"重复"},{"Path":"C:\\m\\b.json","Name":"B"},{"Path":"C:\\m\\c.json"},{"Path":"C:\\m\\d.json"},{"Path":"C:\\m\\e.json"},{"Path":"C:\\m\\f.json"},{"Path":"C:\\m\\g.json"},{"Path":"C:\\m\\h.json"},{"Path":"C:\\m\\i.json"},{"Path":"C:\\m\\j.json"}]}
+                """);
+            var cleaned = SettingsStore.Load(path);
+            Assert.Equal(AppSettings.MaxRecentFiles, cleaned.RecentFiles.Count, "加载时去重并封顶");
+            Assert.Equal(@"C:\m\a.json", cleaned.RecentFiles[0].Path, "重复路径保留首个");
+            Assert.Equal("a.json", cleaned.RecentFiles[0].Name, "缺失名称回退为文件名");
+
+            File.WriteAllText(path, """{"Hotkeys":{"ClickerToggle":112,"RecordToggle":113,"PlaybackToggle":114,"PauseResume":115}}""");
+            var legacy = SettingsStore.Load(path);
+            Assert.Equal(0, legacy.RecentFiles.Count, "旧版设置缺少最近文件字段时为空列表");
+            Assert.Equal(0x70, legacy.Hotkeys.ClickerToggle, "旧版设置快捷键仍有效");
         }
         finally
         {

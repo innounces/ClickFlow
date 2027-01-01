@@ -4,13 +4,24 @@ using System.Windows.Media;
 
 namespace ClickFlow.App.Views;
 
+/// <summary>三选一对话框的返回结果：主按钮 / 次按钮 / 取消（含 Esc、关闭窗口）。</summary>
+public enum DialogChoice
+{
+    Primary,
+    Secondary,
+    Cancel
+}
+
 public partial class MessageDialog : Window
 {
+    private bool _secondaryChosen;
+
     public MessageDialog()
     {
         InitializeComponent();
     }
 
+    /// <summary>两按钮确认框：返回是否点击了主按钮（次按钮 / 取消 / Esc 均返回 false）。</summary>
     public static bool Show(
         Window? owner,
         string title,
@@ -20,19 +31,57 @@ public partial class MessageDialog : Window
         bool danger = false,
         bool warning = false)
     {
+        return ShowCore(owner, title, message, primaryText, secondaryText, cancelText: null, danger, warning) == DialogChoice.Primary;
+    }
+
+    /// <summary>最多三按钮的选择框：主按钮 / 次按钮（可为 null）/ 取消。</summary>
+    public static DialogChoice ShowChoice(
+        Window? owner,
+        string title,
+        string message,
+        string primaryText,
+        string? secondaryText = null,
+        string? cancelText = null,
+        bool danger = false,
+        bool warning = false)
+    {
+        return ShowCore(owner, title, message, primaryText, secondaryText, cancelText, danger, warning);
+    }
+
+    private static DialogChoice ShowCore(
+        Window? owner,
+        string title,
+        string message,
+        string primaryText,
+        string? secondaryText,
+        string? cancelText,
+        bool danger,
+        bool warning)
+    {
         var dialog = new MessageDialog();
         dialog.Title = title;
         dialog.TitleText.Text = title;
         dialog.MessageText.Text = message;
         dialog.ConfirmButton.Content = primaryText;
         dialog.ConfirmButton.Style = (Style)dialog.FindResource(danger ? "RecordButtonStyle" : "PrimaryButtonStyle");
+
         if (secondaryText == null)
+        {
+            dialog.ChoiceButton.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            dialog.ChoiceButton.Content = secondaryText;
+            dialog.ChoiceButton.Visibility = Visibility.Visible;
+        }
+
+        if (secondaryText == null && cancelText == null)
         {
             dialog.CancelButton.Visibility = Visibility.Collapsed;
         }
         else
         {
-            dialog.CancelButton.Content = secondaryText;
+            dialog.CancelButton.Content = cancelText ?? "取消";
         }
 
         if (warning || danger)
@@ -58,7 +107,9 @@ public partial class MessageDialog : Window
             dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
 
-        return dialog.ShowDialog() == true;
+        bool? result = dialog.ShowDialog();
+        if (result == true) return DialogChoice.Primary;
+        return dialog._secondaryChosen ? DialogChoice.Secondary : DialogChoice.Cancel;
     }
 
     public static void ShowError(Window? owner, string title, string message)
@@ -69,6 +120,12 @@ public partial class MessageDialog : Window
     private void Confirm_Click(object sender, RoutedEventArgs e)
     {
         DialogResult = true;
+    }
+
+    private void Choice_Click(object sender, RoutedEventArgs e)
+    {
+        _secondaryChosen = true;
+        DialogResult = false;
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
