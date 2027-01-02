@@ -4,7 +4,7 @@ using ClickFlow.Core.Models;
 
 namespace ClickFlow.Core.Translate;
 
-/// <summary>一次文本翻译的译文库文档（原文 + 译文 + 方向 / 模型信息）。</summary>
+/// <summary>一次翻译（文本翻译或句子 / 段落的划词翻译）的译文库文档（原文 + 译文 + 方向 / 模型信息）。</summary>
 public sealed class TextTranslationDocument
 {
     public TranslateDirection Direction { get; init; } = TranslateDirection.EnToZh;
@@ -15,7 +15,7 @@ public sealed class TextTranslationDocument
 }
 
 /// <summary>
-/// 译文库：把文本翻译的译文保存为 UTF-8 Markdown 文件，供「全文搜索」与知识库问答索引。
+/// 译文库：把文本翻译与句子 / 段落的划词译文保存为 UTF-8 Markdown 文件，供「全文搜索」与知识库问答索引。
 /// 按「原文 + 方向」生成固定文件名（同一内容重复翻译时覆盖更新，不产生重复文件）。
 /// 所有写入均为临时文件 + 原子替换；写入失败时返回空路径，不抛出异常。
 /// </summary>
@@ -70,7 +70,7 @@ public sealed class TranslationLibrary
         sb.Append("- 翻译模型：").Append(string.IsNullOrWhiteSpace(document.Model) ? "未记录" : document.Model.Trim()).Append('\n');
         sb.Append("- 更新时间：").Append(document.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss")).Append('\n');
         sb.Append('\n');
-        sb.Append("> 本文件由 ClickFlow「中英互译」的文本翻译自动生成，同一原文重复翻译会更新本文件。\n\n");
+        sb.Append("> 本文件由 ClickFlow「中英互译」的文本翻译或划词翻译（句子 / 段落）自动生成，同一原文重复翻译会更新本文件。\n\n");
         sb.Append("**原文**\n\n").Append(source).Append("\n\n");
         sb.Append("**译文**\n\n").Append(translation).Append('\n');
         return sb.ToString();

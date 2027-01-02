@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ClickFlow.Core")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+64ca2a9a06c5e1275964dc4da57998665ffa3477")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+44b68a55989570026d4df10f4ab0f20829a8c21a")]
 [assembly: System.Reflection.AssemblyProductAttribute("ClickFlow.Core")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ClickFlow.Core")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

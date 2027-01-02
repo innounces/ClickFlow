@@ -1550,7 +1550,7 @@
 
                                             <Border Height="1" Background="#EDF1F7" Margin="0,14,0,12"/>
                                             <CheckBox x:Name="TranslateLibraryCheck" Style="{StaticResource ToggleSwitchStyle}" Content="译文加入全文搜索" Checked="TranslateSetting_Changed" Unchecked="TranslateSetting_Changed"/>
-                                            <TextBlock Text="翻译完成的段落自动保存为原文 / 译文对照的 Markdown 文件（存入本机译文库），并把译文库加入「全文搜索」的搜索范围，可被全文搜索与知识库问答检索。" Style="{StaticResource HintStyle}" FontSize="11" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="17"/>
+                                            <TextBlock Text="文本翻译与句子 / 段落的划词译文会自动保存为原文 / 译文对照的 Markdown 文件（存入本机译文库），并把译文库加入「全文搜索」的搜索范围，可被全文搜索与知识库问答检索；单词 / 术语的划词结果只使用缓存，不写入译文库。" Style="{StaticResource HintStyle}" FontSize="11" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="17"/>
                                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                                 <Button x:Name="TranslateOpenLibraryButton" Style="{StaticResource GhostButtonStyle}" Height="30" Padding="8,0" Click="TranslateOpenLibrary_Click" ToolTip="在资源管理器中打开译文库文件夹">
                                                     <TextBlock Text="打开译文库" FontSize="12"/>

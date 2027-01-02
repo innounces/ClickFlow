@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyDescriptionAttribute("桌面自动化与本地文档知识库问答、中英文献互译工具")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+64ca2a9a06c5e1275964dc4da57998665ffa3477")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+44b68a55989570026d4df10f4ab0f20829a8c21a")]
 [assembly: System.Reflection.AssemblyProductAttribute("ClickFlow")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ClickFlow 桌面自动化")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

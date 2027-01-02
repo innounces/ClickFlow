@@ -386,6 +386,25 @@ public partial class MainWindow
         if (_translateLibrary.SaveText(document).Length > 0) OnTranslationSavedToLibrary();
     }
 
+    /// <summary>
+    /// 把句子 / 段落的划词译文写入译文库（供全文搜索与知识库问答检索）；
+    /// 单词 / 术语仍然只写入本机译文缓存，不进入译文库，避免大量词条挤占搜索范围。
+    /// </summary>
+    private void SavePopupTranslationToLibrary(string source, string translation, TranslateDirection direction, string modelName)
+    {
+        if (!_translateInitialized || _translateLibrary == null || !_settings.Translate.SaveToLibrary) return;
+        if (string.IsNullOrWhiteSpace(source) || string.IsNullOrWhiteSpace(translation)) return;
+        var document = new TextTranslationDocument
+        {
+            Direction = direction,
+            Model = modelName ?? "",
+            UpdatedAt = DateTime.Now,
+            SourceText = source,
+            Translation = translation
+        };
+        if (_translateLibrary.SaveText(document).Length > 0) OnTranslationSavedToLibrary();
+    }
+
     private void UpdateTranslateDirectionLabels()
     {
         if (TranslateDirHint == null) return;
@@ -933,6 +952,7 @@ public partial class MainWindow
         string cacheKey = TranslationCache.MakeKey(model.ChatModel, direction, settings.Domain, original);
         if (settings.UseCache && _translateCache != null && _translateCache.TryGet(cacheKey, out string cached) && !string.IsNullOrWhiteSpace(cached))
         {
+            if (!term) SavePopupTranslationToLibrary(original, cached, direction, model.ChatModel);
             popup.ShowResult(cached, "来自缓存");
             return;
         }
@@ -941,6 +961,8 @@ public partial class MainWindow
         var buffer = new StringBuilder();
         var gate = new object();
         long lastTick = -1000;
+        // 流式更新以 Background 优先级排队；最终结果展示后必须拦住尚未执行的旧快照，避免把完整译文覆盖成较早的片段
+        bool finished = false;
         void OnDelta(string delta)
         {
             if (string.IsNullOrEmpty(delta)) return;
@@ -952,7 +974,7 @@ public partial class MainWindow
             lock (gate) snapshot = buffer.ToString();
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (_isClosing || generation != _translatePopupGeneration || token.IsCancellationRequested) return;
+                if (finished || _isClosing || generation != _translatePopupGeneration || token.IsCancellationRequested) return;
                 popup.SetStreaming(snapshot);
             }), DispatcherPriority.Background);
         }
@@ -961,6 +983,7 @@ public partial class MainWindow
         {
             string translation = await Task.Run(
                 () => _translator.TranslateAsync(original, direction, model, settings.Domain, _ragApi, OnDelta, token), token);
+            finished = true;
             if (_isClosing || generation != _translatePopupGeneration) return;
             sw.Stop();
             if (string.IsNullOrWhiteSpace(translation))
@@ -969,14 +992,17 @@ public partial class MainWindow
                 return;
             }
             if (settings.UseCache && _translateCache != null) _translateCache.Set(cacheKey, translation);
+            if (!term) SavePopupTranslationToLibrary(original, translation, direction, model.ChatModel);
             popup.ShowResult(translation, $"用时 {FormatRagElapsed(sw.ElapsedMilliseconds)}");
         }
         catch (OperationCanceledException)
         {
+            finished = true;
             // 被新的划词请求或程序退出取消：新请求已经刷新浮窗内容
         }
         catch (Exception ex)
         {
+            finished = true;
             if (_isClosing || generation != _translatePopupGeneration) return;
             AppLog.Error("TranslatePopupTextAsync", ex);
             popup.ShowNotice("翻译失败：" + ex.Message, isError: true);
