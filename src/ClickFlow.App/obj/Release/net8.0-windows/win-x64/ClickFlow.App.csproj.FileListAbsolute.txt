@@ -297,3 +297,5 @@ D:\workbuddy_work\ClickFlow\src\ClickFlow.App\obj\Release\net8.0-windows\win-x64
 D:\workbuddy_work\ClickFlow\src\ClickFlow.App\obj\Release\net8.0-windows\win-x64\refint\ClickFlow.dll
 D:\workbuddy_work\ClickFlow\src\ClickFlow.App\obj\Release\net8.0-windows\win-x64\ClickFlow.App.genruntimeconfig.cache
 D:\workbuddy_work\ClickFlow\src\ClickFlow.App\obj\Release\net8.0-windows\win-x64\ref\ClickFlow.dll
+D:\workbuddy_work\ClickFlow\src\ClickFlow.App\obj\Release\net8.0-windows\win-x64\Views\TranslationPopupWindow.baml
+D:\workbuddy_work\ClickFlow\src\ClickFlow.App\obj\Release\net8.0-windows\win-x64\Views\TranslationPopupWindow.g.cs

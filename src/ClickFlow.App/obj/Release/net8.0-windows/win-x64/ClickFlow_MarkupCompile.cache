@@ -10,11 +10,11 @@ none
 false
 TRACE;RELEASE;NET;NET8_0;NETCOREAPP
 D:\workbuddy_work\ClickFlow\src\ClickFlow.App\App.xaml
-8347399857
+9-207022518
 
-251277728190
+27-830351144
 217407674220
-Controls\NumberField.xaml;MainWindow.xaml;Themes\Icons.xaml;Themes\Theme.xaml;Views\HudWindow.xaml;Views\MessageDialog.xaml;Views\RagSettingsWindow.xaml;Views\SettingsWindow.xaml;
+Controls\NumberField.xaml;MainWindow.xaml;Themes\Icons.xaml;Themes\Theme.xaml;Views\HudWindow.xaml;Views\MessageDialog.xaml;Views\RagSettingsWindow.xaml;Views\SettingsWindow.xaml;Views\TranslationPopupWindow.xaml;
 
 False
 

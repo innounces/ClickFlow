@@ -631,7 +631,7 @@
     "C:\\Users\\张昊\\.nuget\\packages\\": {}
   },
   "project": {
-    "version": "1.3.0",
+    "version": "1.0.0",
     "restore": {
       "projectUniqueName": "D:\\workbuddy_work\\ClickFlow\\src\\ClickFlow.App\\ClickFlow.App.csproj",
       "projectName": "ClickFlow",

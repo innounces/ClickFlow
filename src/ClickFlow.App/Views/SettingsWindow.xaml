@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="偏好设置" Width="580" SizeToContent="Height"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
-        ShowInTaskbar="False" WindowStartupLocation="CenterOwner" PreviewKeyDown="Window_PreviewKeyDown"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner" PreviewKeyDown="Window_PreviewKeyDown" PreviewKeyUp="Window_PreviewKeyUp"
         Foreground="#0F172A" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
         <Style x:Key="HotkeyButtonStyle" TargetType="Button">
@@ -56,7 +56,7 @@
 
             <!-- Hotkeys -->
             <TextBlock Text="全局快捷键" Style="{StaticResource SectionLabelStyle}" Margin="0,22,0,0"/>
-            <TextBlock Text="在任意窗口下都生效；点击右侧按键后按下 F1–F12 完成绑定，按 Esc 取消。" Style="{StaticResource HintStyle}" Margin="0,4,0,10"/>
+            <TextBlock Text="在任意窗口下都生效；点击右侧按键后直接按下想绑定的键：可用字母、数字、符号、方向键、功能键等，也可先按住 Ctrl / Alt / Shift 再按主键（例如 Ctrl+Shift+X）；按 Esc 取消。" Style="{StaticResource HintStyle}" TextWrapping="Wrap" LineHeight="17" Margin="0,4,0,10"/>
             <Border Background="#F8FAFC" BorderBrush="#E8EDF5" BorderThickness="1" CornerRadius="14" Padding="14,4">
                 <StackPanel>
                     <Grid Height="54">
@@ -94,6 +94,15 @@
                         <Button x:Name="PauseKeyButton" Style="{StaticResource HotkeyButtonStyle}" HorizontalAlignment="Right"
                                 VerticalAlignment="Center" Click="KeyButton_Click" Tag="PauseResume"/>
                     </Grid>
+                    <Border Height="1" Background="#EDF1F7"/>
+                    <Grid Height="54">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="划词翻译" FontSize="13" FontWeight="SemiBold" Foreground="#1E293B"/>
+                            <TextBlock Text="在任意窗口选中单词或段落后按键，在光标旁弹出译文小窗" FontSize="11.5" Foreground="#7C8BA1" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button x:Name="TranslateKeyButton" Style="{StaticResource HotkeyButtonStyle}" HorizontalAlignment="Right"
+                                VerticalAlignment="Center" Click="KeyButton_Click" Tag="TranslateSelection"/>
+                    </Grid>
                 </StackPanel>
             </Border>
             <Grid Margin="2,8,2,0">
@@ -102,6 +111,8 @@
                 <Button x:Name="ResetButton" Content="恢复默认快捷键" Style="{StaticResource GhostButtonStyle}"
                         HorizontalAlignment="Right" Height="28" FontSize="12" Padding="8,0" Click="Reset_Click"/>
             </Grid>
+            <TextBlock x:Name="HotkeyWarnText" FontSize="11.5" Foreground="#B45309" TextWrapping="Wrap" LineHeight="17"
+                       Margin="2,6,2,0" Visibility="Collapsed"/>
 
             <!-- Behavior -->
             <TextBlock Text="运行行为" Style="{StaticResource SectionLabelStyle}" Margin="0,16,0,0"/>

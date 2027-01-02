@@ -156,6 +156,13 @@
                                     <TextBlock Text="录制回放" Margin="11,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
+                            <RadioButton x:Name="NavTranslate" Style="{StaticResource NavRadioStyle}" GroupName="MainNav" Checked="Nav_Checked" Tag="Translate">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{StaticResource IconTranslate}" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                    <TextBlock Text="中英互译" Margin="11,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </RadioButton>
                             <RadioButton x:Name="NavSearch" Style="{StaticResource NavRadioStyle}" GroupName="MainNav" Checked="Nav_Checked" Tag="Search">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource IconSearch}" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Center"
@@ -214,6 +221,11 @@
                                         <Border Style="{StaticResource KeycapDarkStyle}"><TextBlock x:Name="SideHotkeyPause" Text="F9" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#DCE6F7" HorizontalAlignment="Center"/></Border>
                                         <TextBlock Grid.Column="1" Text="暂停 / 继续" FontSize="12.5" Foreground="#A9B8CE" VerticalAlignment="Center" Margin="10,0,0,0"/>
                                     </Grid>
+                                    <Grid Height="26">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource KeycapDarkStyle}"><TextBlock x:Name="SideHotkeyTranslate" Text="F10" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="#DCE6F7" HorizontalAlignment="Center"/></Border>
+                                        <TextBlock Grid.Column="1" Text="划词翻译" FontSize="12.5" Foreground="#A9B8CE" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                    </Grid>
                                     <Border Height="1" Background="#25334F" Margin="0,8,0,6"/>
                                     <Button x:Name="SettingsButton" Style="{StaticResource SidebarLinkButtonStyle}" Click="Settings_Click">
                                         <StackPanel Orientation="Horizontal">
@@ -225,7 +237,7 @@
                                     </Button>
                                 </StackPanel>
                             </Border>
-                            <TextBlock Text="ClickFlow v1.3.0" FontSize="11" Foreground="#4E5F7C" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+                            <TextBlock Text="ClickFlow v1.0.0" FontSize="11" Foreground="#4E5F7C" HorizontalAlignment="Center" Margin="0,0,0,14"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -1314,6 +1326,271 @@
                                             </StackPanel>
                                             <TextBlock Text="文档原文、索引与向量缓存只保存在本机；提问时仅把命中的少量片段发送给你配置的模型服务。来源标注页码 / 章节 / 行号，可打开原文核对。"
                                                        FontSize="11" Foreground="#4B5F92" TextWrapping="Wrap" LineHeight="16" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Grid>
+
+                    <!-- ===================== TRANSLATE PAGE ===================== -->
+                    <Grid x:Name="TranslatePage" Margin="28,22,28,24" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Header -->
+                        <Grid Grid.Row="0" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="中英互译" Style="{StaticResource PageTitleStyle}"/>
+                                <TextBlock Text="阅读英文文献时的翻译助手：粘贴单词、短语或段落即可翻译；在任意软件中选中文字后按划词热键，光标旁会弹出译文小窗" Style="{StaticResource PageSubtitleStyle}"/>
+                            </StackPanel>
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="White"
+                                    BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="12,6">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="TranslateStatusDot" Width="8" Height="8" Fill="#94A3B8" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TranslateStatusText" Text="翻译模型未配置" FontSize="12.5" FontWeight="SemiBold" Foreground="#64748B" Margin="7,0,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Toolbar -->
+                        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="14,10" CornerRadius="14" Margin="0,0,0,14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="34" Height="34" CornerRadius="10" Background="#EEF2FF" VerticalAlignment="Center">
+                                        <Path Data="{StaticResource IconTranslate}" Width="16" Height="16" Stretch="Uniform" Fill="#3B5BFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="文本翻译" FontSize="13.5" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TranslateToolbarHint" Grid.Column="1" Style="{StaticResource HintStyle}" VerticalAlignment="Center" Margin="16,0,10,0" TextTrimming="CharacterEllipsis"/>
+
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock x:Name="TranslateTextDirectionHint" Style="{StaticResource HintStyle}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <Button x:Name="TranslateRunButton" Style="{StaticResource PrimaryButtonStyle}" Height="38" Padding="16,0" Click="TranslateRun_Click" ToolTip="翻译输入框中的文本（Ctrl+Enter）">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconTranslate}" Width="13" Height="13" Stretch="Uniform" Fill="White" VerticalAlignment="Center"/>
+                                            <TextBlock Text="翻译" FontSize="13" FontWeight="SemiBold" Foreground="White" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="TranslateTextStopButton" Style="{StaticResource DangerOutlineButtonStyle}" Height="38" Padding="12,0" Visibility="Collapsed" Click="TranslateStop_Click" ToolTip="停止翻译（已生成的内容会保留）">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="{StaticResource IconStop}" Width="10" Height="10" Stretch="Uniform" Fill="#DC2626" VerticalAlignment="Center"/>
+                                            <TextBlock Text="停止" FontSize="13" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Main content -->
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="18"/>
+                                <ColumnDefinition Width="296"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left: workspace -->
+                            <Grid Grid.Column="0">
+
+                                <!-- Text translation -->
+                                <Grid x:Name="TranslateTextPanel">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="14"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+
+                                    <!-- Input card -->
+                                    <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="0" CornerRadius="14" ClipToBounds="True">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <Grid Grid.Row="0" Margin="20,14,14,8">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="原文" Style="{StaticResource CardTitleStyle}"/>
+                                                    <Border Background="#F1F5F9" CornerRadius="7" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="TranslateInputCountText" Text="0 字" FontSize="11" FontWeight="SemiBold" Foreground="#64748B"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <Button x:Name="TranslateClearInputButton" HorizontalAlignment="Right" Style="{StaticResource GhostButtonStyle}" Height="28" Padding="8,0" Click="TranslateClearInput_Click" ToolTip="清空原文与译文">
+                                                    <TextBlock Text="清空" FontSize="12"/>
+                                                </Button>
+                                            </Grid>
+                                            <Border Grid.Row="1" Margin="16,0,16,16" CornerRadius="11" BorderThickness="1" Padding="2">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="BorderBrush" Value="#E4E9F2"/>
+                                                        <Setter Property="Background" Value="#FBFCFE"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=TranslateInputBox}" Value="True">
+                                                                <Setter Property="BorderBrush" Value="#C7D4FF"/>
+                                                                <Setter Property="Background" Value="#FFFFFF"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <Grid>
+                                                    <TextBlock x:Name="TranslateInputPlaceholder" Text="粘贴英文单词、短语、段落，或要译为英文的中文内容…"
+                                                               FontSize="14" Foreground="#94A3B8" VerticalAlignment="Top" Margin="10,10,8,0" IsHitTestVisible="False"/>
+                                                    <TextBox x:Name="TranslateInputBox" Background="Transparent" BorderThickness="0" FontSize="14" Foreground="#0F172A"
+                                                             CaretBrush="#3B5BFF" SelectionBrush="#C7D4FF" Padding="8,9"
+                                                             MinHeight="132" MaxHeight="204" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
+                                                             TextChanged="TranslateInputBox_TextChanged" PreviewKeyDown="TranslateInputBox_PreviewKeyDown"/>
+                                                </Grid>
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Output card -->
+                                    <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="0" CornerRadius="14" ClipToBounds="True">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                            </Grid.RowDefinitions>
+                                            <Grid Grid.Row="0" Margin="20,14,14,8">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="译文" Style="{StaticResource CardTitleStyle}"/>
+                                                    <Border x:Name="TranslateOutputMetaBadge" Background="#EEF2FF" CornerRadius="7" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                                        <TextBlock x:Name="TranslateOutputMetaText" Text="英 → 中" FontSize="11" FontWeight="SemiBold" Foreground="#3454F5"/>
+                                                    </Border>
+                                                </StackPanel>
+                                                <Button x:Name="TranslateCopyButton" HorizontalAlignment="Right" Style="{StaticResource GhostButtonStyle}" Height="28" Padding="8,0" Click="TranslateCopy_Click" ToolTip="复制译文" Visibility="Collapsed">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Path Data="{StaticResource IconCopy}" Width="12" Height="12" Stretch="Uniform" Fill="#64748B" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="复制译文" FontSize="12" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </Grid>
+                                            <ProgressBar x:Name="TranslateTextProgress" Grid.Row="1" Style="{StaticResource RoundedProgressBarStyle}" Height="4" Margin="18,0,18,8" IsIndeterminate="True" Visibility="Collapsed"/>
+                                            <Border x:Name="TranslateTextNotice" Grid.Row="1" Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="18,0,18,10" Visibility="Collapsed">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Path Grid.Column="0" Data="{StaticResource IconInfo}" Width="14" Height="14" Stretch="Uniform" Fill="#C2620A" VerticalAlignment="Top" Margin="0,2,0,0"/>
+                                                    <TextBlock Grid.Column="1" x:Name="TranslateTextNoticeText" FontSize="12.5" Foreground="#9A3412" TextWrapping="Wrap" LineHeight="19" Margin="8,0,0,0"/>
+                                                </Grid>
+                                            </Border>
+                                            <Grid Grid.Row="2">
+                                                <ScrollViewer x:Name="TranslateOutputScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="20,0,18,18" Focusable="False">
+                                                    <TextBlock x:Name="TranslateOutputText" FontSize="14" Foreground="#1E293B" TextWrapping="Wrap" LineHeight="25" Visibility="Collapsed"/>
+                                                </ScrollViewer>
+                                                <StackPanel x:Name="TranslateOutputEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="26,0,26,18">
+                                                    <Border Width="56" Height="56" CornerRadius="28" Background="#EEF2FF" HorizontalAlignment="Center">
+                                                        <Path Data="{StaticResource IconTranslate}" Width="24" Height="24" Stretch="Uniform" Fill="#3B5BFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <TextBlock x:Name="TranslateOutputEmptyTitle" Text="译文会显示在这里" FontSize="14" FontWeight="SemiBold" Foreground="#334155" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                                                    <TextBlock x:Name="TranslateOutputEmptyDesc" Text="粘贴单词、短语或文献段落后点击「翻译」或按 Ctrl+Enter，译文会边生成边显示；也可在任意窗口选中文字后按划词热键。" FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,6,0,0" TextWrapping="Wrap" TextAlignment="Center" LineHeight="18" MaxWidth="380"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+
+                            </Grid>
+
+                            <!-- Right column -->
+                            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                <StackPanel Margin="0,0,4,0">
+                                    <!-- Translation settings -->
+                                    <Border Style="{StaticResource CardStyle}" Padding="18">
+                                        <StackPanel>
+                                            <TextBlock Text="翻译设置" Style="{StaticResource CardTitleStyle}"/>
+
+                                            <TextBlock Text="翻译方向" Style="{StaticResource SectionLabelStyle}" Margin="0,12,0,7"/>
+                                            <Border Background="#F1F4F9" CornerRadius="10" Padding="3">
+                                                <UniformGrid Columns="3">
+                                                    <RadioButton x:Name="TranslateDirAuto" Style="{StaticResource SegmentRadioStyle}" FontSize="12.5" GroupName="TranslateDir" Content="自动" Tag="Auto" IsChecked="True" Checked="TranslateDir_Checked" ToolTip="按原文自动判断：英文译为中文，中文译为英文"/>
+                                                    <RadioButton x:Name="TranslateDirEnZh" Style="{StaticResource SegmentRadioStyle}" FontSize="12.5" GroupName="TranslateDir" Content="英→中" Tag="EnToZh" Checked="TranslateDir_Checked"/>
+                                                    <RadioButton x:Name="TranslateDirZhEn" Style="{StaticResource SegmentRadioStyle}" FontSize="12.5" GroupName="TranslateDir" Content="中→英" Tag="ZhToEn" Checked="TranslateDir_Checked"/>
+                                                </UniformGrid>
+                                            </Border>
+                                            <TextBlock x:Name="TranslateDirHint" Text="自动识别：英文文献译为中文，中文内容译为英文" Style="{StaticResource HintStyle}" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="17"/>
+
+                                            <TextBlock Text="专业领域（术语参考，可选）" Style="{StaticResource SectionLabelStyle}" Margin="0,14,0,7"/>
+                                            <Border CornerRadius="9" BorderThickness="1" Padding="1">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="BorderBrush" Value="#D8E0EC"/>
+                                                        <Setter Property="Background" Value="White"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=TranslateDomainBox}" Value="True">
+                                                                <Setter Property="BorderBrush" Value="#3B5BFF"/>
+                                                                <Setter Property="Background" Value="#F8FAFF"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <Grid>
+                                                    <TextBlock x:Name="TranslateDomainPlaceholder" Text="例如：机器学习、分子生物学" FontSize="12.5" Foreground="#94A3B8" VerticalAlignment="Center" Margin="10,0,8,0" IsHitTestVisible="False"/>
+                                                    <TextBox x:Name="TranslateDomainBox" Background="Transparent" BorderThickness="0" FontSize="12.5" Foreground="#0F172A"
+                                                             CaretBrush="#3B5BFF" SelectionBrush="#C7D4FF" Height="34" Padding="8,0" VerticalContentAlignment="Center" MaxLength="60"
+                                                             TextChanged="TranslateDomainBox_TextChanged" LostFocus="TranslateDomainBox_LostFocus" KeyDown="TranslateDomainBox_KeyDown"/>
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="填写后译文会优先采用该领域的规范术语与表达习惯。" Style="{StaticResource HintStyle}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" LineHeight="17"/>
+
+                                            <Border Height="1" Background="#EDF1F7" Margin="0,14,0,12"/>
+                                            <CheckBox x:Name="TranslateCacheCheck" Style="{StaticResource ToggleSwitchStyle}" Content="缓存译文" Checked="TranslateSetting_Changed" Unchecked="TranslateSetting_Changed"/>
+                                            <TextBlock Text="已翻译的段落保存在本机，重新打开同一篇文献或再次翻译相同内容时直接复用，不重复调用模型。" Style="{StaticResource HintStyle}" FontSize="11" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="17"/>
+
+                                            <Border Height="1" Background="#EDF1F7" Margin="0,14,0,12"/>
+                                            <CheckBox x:Name="TranslateLibraryCheck" Style="{StaticResource ToggleSwitchStyle}" Content="译文加入全文搜索" Checked="TranslateSetting_Changed" Unchecked="TranslateSetting_Changed"/>
+                                            <TextBlock Text="翻译完成的段落自动保存为原文 / 译文对照的 Markdown 文件（存入本机译文库），并把译文库加入「全文搜索」的搜索范围，可被全文搜索与知识库问答检索。" Style="{StaticResource HintStyle}" FontSize="11" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="17"/>
+                                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                                <Button x:Name="TranslateOpenLibraryButton" Style="{StaticResource GhostButtonStyle}" Height="30" Padding="8,0" Click="TranslateOpenLibrary_Click" ToolTip="在资源管理器中打开译文库文件夹">
+                                                    <TextBlock Text="打开译文库" FontSize="12"/>
+                                                </Button>
+                                                <Button x:Name="TranslateClearCacheButton" Style="{StaticResource GhostButtonStyle}" Height="30" Padding="8,0" Margin="2,0,0,0" Click="TranslateClearCache_Click" ToolTip="删除本机缓存的译文片段（不影响译文库中已保存的文件）">
+                                                    <TextBlock x:Name="TranslateClearCacheButtonText" Text="清空译文缓存" FontSize="12"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Model card -->
+                                    <Border Style="{StaticResource CardStyle}" Padding="18" Margin="0,14,0,0">
+                                        <StackPanel>
+                                            <Grid>
+                                                <TextBlock Text="翻译模型" Style="{StaticResource CardTitleStyle}"/>
+                                                <Border x:Name="TranslateModelBadge" HorizontalAlignment="Right" VerticalAlignment="Center" Background="#F1F5F9" CornerRadius="7" Padding="7,2">
+                                                    <TextBlock x:Name="TranslateModelBadgeText" Text="未配置" FontSize="10.5" FontWeight="SemiBold" Foreground="#64748B"/>
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock x:Name="TranslateModelSummaryText" Style="{StaticResource HintStyle}" Margin="0,9,0,0" TextWrapping="Wrap" LineHeight="18"/>
+                                            <Button x:Name="TranslateModelButton" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,12,0,0" Click="TranslateModelSettings_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Data="{StaticResource IconSettings}" Width="12" Height="12" Stretch="Uniform" Fill="#1E293B" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="模型设置…" FontSize="12.5" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <TextBlock Text="复用「知识库问答」的对话模型（DeepSeek、OpenAI、Ollama 等 OpenAI 兼容服务），配置一次两处通用。" Style="{StaticResource HintStyle}" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap" LineHeight="17"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Tips -->
+                                    <Border Background="#EEF3FF" BorderBrush="#D9E3FF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,14,0,0">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconInfo}" Width="14" Height="14" Stretch="Uniform" Fill="#3B5BFF" VerticalAlignment="Center"/>
+                                                <TextBlock Text="阅读翻译提示" FontSize="12" FontWeight="SemiBold" Foreground="#3454F5" Margin="6,0,0,0"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="TranslateSelectionHintText" Text="在浏览器、PDF 阅读器、Word 等任意软件中选中单词、短语或段落，按 F10 即可在光标旁弹出译文小窗，不打断阅读。" FontSize="11.5" FontWeight="SemiBold" Foreground="#3454F5" TextWrapping="Wrap" LineHeight="18" Margin="0,7,0,0"/>
+                                            <TextBlock Text="译文会保留公式、数字、图表编号与 [1]、(Author, 2024) 等引用标记；单个单词或术语会自动切换为简洁的术语译名。只把当前要翻译的文字发送给你配置的模型服务。" FontSize="11.5" Foreground="#4B5F92" TextWrapping="Wrap" LineHeight="18" Margin="0,6,0,0"/>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>

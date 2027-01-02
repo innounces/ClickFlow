@@ -13,7 +13,8 @@ public enum HotkeyAction
     ClickerToggle,
     RecordToggle,
     PlaybackToggle,
-    PauseResume
+    PauseResume,
+    TranslateSelection
 }
 
 /// <summary>
@@ -39,8 +40,9 @@ public sealed class HookService : IDisposable
     private bool _installed;
     private bool _disposed;
 
-    private readonly Dictionary<int, HotkeyAction> _hotkeyMap = new();
-    private readonly HashSet<int> _heldHotkeys = new();
+    private readonly List<(int VirtualKey, HotkeyModifiers Modifiers, HotkeyAction Action)> _hotkeyBindings = new();
+    private readonly HashSet<int> _heldModifiers = new();
+    private readonly HashSet<int> _swallowedHotkeyKeys = new();
     private bool _hotkeysSuspended;
 
     private readonly object _recorderSync = new();
@@ -61,6 +63,9 @@ public sealed class HookService : IDisposable
     }
 
     public event Action<HotkeyAction>? HotkeyPressed;
+
+    /// <summary>全局鼠标按下（左 / 右 / 中键），参数为物理屏幕像素坐标；用于点击其它窗口时自动收起划词浮窗等。</summary>
+    public event Action<int, int>? MouseButtonDown;
 
     /// <summary>坐标拾取完成，参数为物理屏幕像素坐标。</summary>
     public event Action<int, int>? CoordinatePicked;
@@ -98,18 +103,63 @@ public sealed class HookService : IDisposable
     public void UpdateHotkeys(HotkeySettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        _hotkeyMap.Clear();
-        _hotkeyMap[settings.ClickerToggle] = HotkeyAction.ClickerToggle;
-        _hotkeyMap[settings.RecordToggle] = HotkeyAction.RecordToggle;
-        _hotkeyMap[settings.PlaybackToggle] = HotkeyAction.PlaybackToggle;
-        _hotkeyMap[settings.PauseResume] = HotkeyAction.PauseResume;
-        _heldHotkeys.Clear();
+        _hotkeyBindings.Clear();
+        Add(HotkeyKind.ClickerToggle, HotkeyAction.ClickerToggle);
+        Add(HotkeyKind.RecordToggle, HotkeyAction.RecordToggle);
+        Add(HotkeyKind.PlaybackToggle, HotkeyAction.PlaybackToggle);
+        Add(HotkeyKind.PauseResume, HotkeyAction.PauseResume);
+        Add(HotkeyKind.TranslateSelection, HotkeyAction.TranslateSelection);
+        _swallowedHotkeyKeys.Clear();
+        _heldModifiers.Clear();
+
+        void Add(HotkeyKind kind, HotkeyAction action)
+        {
+            var binding = settings.GetBinding(kind);
+            if (HotkeySettings.IsBindableKey(binding.VirtualKey))
+                _hotkeyBindings.Add((binding.VirtualKey, binding.Modifiers, action));
+        }
     }
 
     public void SuspendHotkeys(bool suspend)
     {
         _hotkeysSuspended = suspend;
-        if (suspend) _heldHotkeys.Clear();
+        if (suspend)
+        {
+            _swallowedHotkeyKeys.Clear();
+            _heldModifiers.Clear();
+        }
+    }
+
+    private bool IsBoundMainKey(int vk)
+    {
+        foreach (var binding in _hotkeyBindings)
+            if (binding.VirtualKey == vk) return true;
+        return false;
+    }
+
+    private HotkeyModifiers CurrentModifiers()
+    {
+        var mods = HotkeyModifiers.None;
+        if (_heldModifiers.Contains(0xA2) || _heldModifiers.Contains(0xA3)) mods |= HotkeyModifiers.Control;
+        if (_heldModifiers.Contains(0xA4) || _heldModifiers.Contains(0xA5)) mods |= HotkeyModifiers.Alt;
+        if (_heldModifiers.Contains(0xA0) || _heldModifiers.Contains(0xA1)) mods |= HotkeyModifiers.Shift;
+        return mods;
+    }
+
+    private bool IsWinKeyDown() => _heldModifiers.Contains(0x5B) || _heldModifiers.Contains(0x5C);
+
+    private bool TryMatchHotkey(int vk, HotkeyModifiers modifiers, out HotkeyAction action)
+    {
+        foreach (var binding in _hotkeyBindings)
+        {
+            if (binding.VirtualKey == vk && binding.Modifiers == modifiers)
+            {
+                action = binding.Action;
+                return true;
+            }
+        }
+        action = default;
+        return false;
     }
 
     public void StartRecording(ScreenRect screen, ScreenRect virtualScreen)
@@ -215,29 +265,37 @@ public sealed class HookService : IDisposable
                                 return (IntPtr)1;
                             }
 
-                            // 拾取期间吞掉已配置的全局快捷键
-                            if (_hotkeyMap.ContainsKey(vk))
+                            // 拾取期间吞掉已配置全局快捷键的主键
+                            if (IsBoundMainKey(vk))
                                 return (IntPtr)1;
 
                             return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
                         }
 
-                        // 全局快捷键
-                        if (!_hotkeysSuspended && _hotkeyMap.TryGetValue(vk, out var action))
-                        {
-                            if (isDown)
-                            {
-                                if (_heldHotkeys.Add(vk))
-                                {
-                                    var captured = action;
-                                    Post(() => HotkeyPressed?.Invoke(captured));
-                                }
-                            }
-                            else
-                            {
-                                _heldHotkeys.Remove(vk);
-                            }
+                        // 已触发快捷键的按键抬起（以及长按自动重复）一并吞掉，不进入目标窗口
+                        if (isUp && _swallowedHotkeyKeys.Remove(vk))
                             return (IntPtr)1;
+
+                        if (HotkeySettings.IsModifierKey(vk))
+                        {
+                            // 左右修饰键分别跟踪；修饰键本身照常传给目标窗口，只吞掉与之组合的主键
+                            if (isDown) _heldModifiers.Add(vk);
+                            else _heldModifiers.Remove(vk);
+                        }
+                        else
+                        {
+                            if (isDown && _swallowedHotkeyKeys.Contains(vk))
+                                return (IntPtr)1; // 长按自动重复
+
+                            // 全局快捷键：主键与当前按住的 Ctrl / Alt / Shift 完全匹配时触发（Win 组合键放行给系统）
+                            if (!_hotkeysSuspended && isDown && !IsWinKeyDown()
+                                && TryMatchHotkey(vk, CurrentModifiers(), out var action))
+                            {
+                                _swallowedHotkeyKeys.Add(vk);
+                                var captured = action;
+                                Post(() => HotkeyPressed?.Invoke(captured));
+                                return (IntPtr)1;
+                            }
                         }
 
                         // 录制键盘事件
@@ -298,6 +356,12 @@ public sealed class HookService : IDisposable
                         }
                         // 拾取期间其它鼠标事件照常传递
                         return CallNextHookEx(_mouseHook, nCode, wParam, lParam);
+                    }
+
+                    if (msg is WM_LBUTTONDOWN or WM_RBUTTONDOWN or WM_MBUTTONDOWN)
+                    {
+                        int px = x, py = y;
+                        Post(() => MouseButtonDown?.Invoke(px, py));
                     }
 
                     if (_recording && !_hotkeysSuspended)

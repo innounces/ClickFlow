@@ -836,6 +836,12 @@ public partial class MainWindow
 
     private async void RagSettings_Click(object sender, RoutedEventArgs e)
     {
+        await EditRagSettingsAsync();
+    }
+
+    /// <summary>打开模型设置对话框；保存后写入配置并刷新知识库问答与中英互译的模型状态。</summary>
+    private async Task EditRagSettingsAsync()
+    {
         if (_activeTask != ActiveTask.None || _pickingCoordinate) return;
         string oldSignature = RagConfigSignature(_settings.Rag);
         RagSettings? result;
@@ -862,6 +868,7 @@ public partial class MainWindow
             ShowToast("设置已生效，但写入配置文件失败：" + ex.Message, ToastKind.Warning);
         }
         UpdateRagSettingsUi();
+        UpdateTranslateModelUi();
 
         if (oldSignature == RagConfigSignature(result))
         {

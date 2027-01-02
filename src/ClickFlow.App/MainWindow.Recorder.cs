@@ -52,7 +52,7 @@ public partial class MainWindow
 
         EmptyTitle.Text = "等待你的第一个操作…";
         EmptyDesc.Text = "在目标窗口中移动鼠标、点击或输入，事件会实时出现在这里";
-        EmptyDesc2.Text = $"按 {HotkeyNames.ForVirtualKey(_settings.Hotkeys.RecordToggle)} 或点击「停止录制」结束录制";
+        EmptyDesc2.Text = $"按 {HotkeyNames.Describe(_settings.Hotkeys.GetBinding(HotkeyKind.RecordToggle))} 或点击「停止录制」结束录制";
         EventEmptyState.Visibility = Visibility.Visible;
         PreviewNoteText.Visibility = Visibility.Collapsed;
         TimelineCountText.Text = "0 个事件";
@@ -168,7 +168,7 @@ public partial class MainWindow
         _uiEventCursor = 0;
         _recordingTotal = 0;
         EmptyTitle.Text = "还没有录制内容";
-        EmptyDesc.Text = $"点击「开始录制」或按 {HotkeyNames.ForVirtualKey(_settings.Hotkeys.RecordToggle)}，然后在目标窗口正常操作";
+        EmptyDesc.Text = $"点击「开始录制」或按 {HotkeyNames.Describe(_settings.Hotkeys.GetBinding(HotkeyKind.RecordToggle))}，然后在目标窗口正常操作";
         EmptyDesc2.Text = "停止录制后，默认保存到软件目录的 recordings 文件夹";
         EventEmptyState.Visibility = Visibility.Visible;
         PreviewNoteText.Visibility = Visibility.Collapsed;
@@ -469,7 +469,7 @@ public partial class MainWindow
 
         double speed = SpeedField.Value > 0 ? SpeedField.Value : 1;
         double loopMs = Math.Max(_macro.DurationMs, MacroPlayer.MinLoopPeriodMs) / speed;
-        string playKey = HotkeyNames.ForVirtualKey(_settings.Hotkeys.PlaybackToggle);
+        string playKey = HotkeyNames.Describe(_settings.Hotkeys.GetBinding(HotkeyKind.PlaybackToggle));
 
         if (infinite)
         {

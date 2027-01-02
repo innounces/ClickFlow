@@ -54,6 +54,30 @@ public static class AppPaths
         }
     }
 
+    /// <summary>中英互译的译文缓存目录，与全文索引同在本机用户数据目录下。</summary>
+    public static string TranslateCacheDirectory
+    {
+        get
+        {
+            string? dataRoot = DataRootOverride;
+            return dataRoot != null
+                ? Path.Combine(dataRoot, "translate-cache")
+                : ResolveTranslateCacheDirectory(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        }
+    }
+
+    /// <summary>译文库目录：保存可被全文搜索索引的译文 Markdown 文件，位于本机用户数据目录下。</summary>
+    public static string TranslationLibraryDirectory
+    {
+        get
+        {
+            string? dataRoot = DataRootOverride;
+            return dataRoot != null
+                ? Path.Combine(dataRoot, "translations")
+                : ResolveTranslationLibraryDirectory(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        }
+    }
+
     /// <summary>环境变量 CLICKFLOW_DATA_DIR 可整体重定向本机数据目录（用于自动化测试隔离真实数据）。</summary>
     private static string? DataRootOverride
     {
@@ -80,6 +104,22 @@ public static class AppPaths
         if (string.IsNullOrWhiteSpace(localAppDataDirectory))
             localAppDataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return Path.Combine(Path.GetFullPath(localAppDataDirectory), "ClickFlow", "rag-index");
+    }
+
+    /// <summary>根据给定的本地应用数据目录解析中英互译译文缓存目录（便于测试）。</summary>
+    public static string ResolveTranslateCacheDirectory(string localAppDataDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(localAppDataDirectory))
+            localAppDataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(Path.GetFullPath(localAppDataDirectory), "ClickFlow", "translate-cache");
+    }
+
+    /// <summary>根据给定的本地应用数据目录解析译文库目录（便于测试）。</summary>
+    public static string ResolveTranslationLibraryDirectory(string localAppDataDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(localAppDataDirectory))
+            localAppDataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(Path.GetFullPath(localAppDataDirectory), "ClickFlow", "translations");
     }
 
     /// <summary>判断文件是否位于默认录制目录中。</summary>

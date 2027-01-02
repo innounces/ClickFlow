@@ -49,6 +49,12 @@ internal static partial class Program
             Run("RAG settings, endpoints & storage", TestRagSettingsAndEndpoints);
             Run("RAG OpenAI-compatible client (local server)", TestRagApiClient);
             Run("RAG end-to-end from search index", TestRagEndToEndFromIndex);
+            Run("Translate language detection & direction", TestTranslateLanguage);
+            Run("Translate sentence splitting & chunking", TestTranslateSplitter);
+            Run("Translate prompts, post-process & service", TestTranslateService);
+            Run("Translate cache (disk & memory)", TestTranslateCache);
+            Run("Translate library markdown files", TestTranslationLibrary);
+            Run("Translate settings, paths & HTTP client", TestTranslateSettingsAndClient);
             Run("AppPaths recordings directory", TestAppPaths);
             Run("MacroValidator screen bounds", TestMacroValidator);
             Run("ClickerEngine count mode & precision", TestClickerCount);
@@ -246,15 +252,56 @@ internal static partial class Program
         Assert.Equal(0, defaults.Validate().Count, "默认快捷键应有效");
         Assert.Equal("F6", HotkeyNames.ForVirtualKey(defaults.ClickerToggle), "F6 名称");
         Assert.Equal("F12", HotkeyNames.ForVirtualKey(0x7B), "F12 名称");
+        Assert.Equal("F10", HotkeyNames.ForVirtualKey(defaults.TranslateSelection), "划词翻译默认 F10");
+        Assert.Equal(0x79, defaults.TranslateSelection, "划词翻译默认虚拟键");
 
         var dup = new HotkeySettings { ClickerToggle = 0x76, RecordToggle = 0x76 };
         Assert.True(dup.Validate().Count > 0, "重复快捷键应无效");
-        var bad = new HotkeySettings { PauseResume = 0x41 };
-        Assert.True(bad.Validate().Count > 0, "非 F1–F12 快捷键应无效");
+        var bad = new HotkeySettings { PauseResume = 0x11 };
+        Assert.True(bad.Validate().Count > 0, "纯修饰键不能作为主键");
+        var badTranslate = new HotkeySettings { TranslateSelection = 0x1B };
+        Assert.True(badTranslate.Validate().Count > 0, "Esc 不能作为主键");
+        var dupTranslate = new HotkeySettings { ClickerToggle = 0x79 };
+        Assert.True(dupTranslate.Validate().Count > 0, "划词翻译与其它快捷键重复应无效");
+
+        // 任意按键与 Ctrl / Alt / Shift 组合都可以绑定，不再限于 F1–F12
+        var custom = new HotkeySettings();
+        custom.SetBinding(HotkeyKind.ClickerToggle, new HotkeyBinding(0x41, HotkeyModifiers.Control | HotkeyModifiers.Shift)); // Ctrl+Shift+A
+        custom.SetBinding(HotkeyKind.TranslateSelection, new HotkeyBinding(0xC0, HotkeyModifiers.Control)); // Ctrl+`
+        Assert.Equal(0, custom.Validate().Count, "字母 / 符号键与修饰键组合应有效: " + string.Join(";", custom.Validate()));
+        Assert.Equal(new HotkeyBinding(0x41, HotkeyModifiers.Control | HotkeyModifiers.Shift), custom.GetBinding(HotkeyKind.ClickerToggle), "读取绑定");
+        Assert.Equal("Ctrl+Shift+A", HotkeyNames.Describe(custom.GetBinding(HotkeyKind.ClickerToggle)), "组合键显示名");
+        Assert.Equal("Ctrl+`", HotkeyNames.Describe(custom.GetBinding(HotkeyKind.TranslateSelection)), "符号键显示名");
+        Assert.Equal("5", HotkeyNames.ForVirtualKey(0x35), "数字键名称");
+        Assert.Equal("Num7", HotkeyNames.ForVirtualKey(0x67), "小键盘名称");
+        Assert.Equal("Space", HotkeyNames.ForVirtualKey(0x20), "空格键名称");
+        Assert.True(HotkeyNames.NeedsModifierWarning(0x41, HotkeyModifiers.None), "单个普通按键应提示会拦截输入");
+        Assert.False(HotkeyNames.NeedsModifierWarning(0x41, HotkeyModifiers.Control), "带修饰键不提示");
+        Assert.False(HotkeyNames.NeedsModifierWarning(0x76, HotkeyModifiers.None), "单个功能键不提示");
+
+        // 同一主键配不同修饰键可以同时绑定；同主键同修饰键才是冲突
+        var combos = new HotkeySettings();
+        combos.SetBinding(HotkeyKind.ClickerToggle, new HotkeyBinding(0x54, HotkeyModifiers.Control)); // Ctrl+T
+        combos.SetBinding(HotkeyKind.RecordToggle, new HotkeyBinding(0x54, HotkeyModifiers.Control | HotkeyModifiers.Shift)); // Ctrl+Shift+T
+        combos.SetBinding(HotkeyKind.PlaybackToggle, new HotkeyBinding(0x54, HotkeyModifiers.None)); // T
+        Assert.Equal(0, combos.Validate().Count, "主键相同但修饰键不同不冲突");
+        var comboDup = new HotkeySettings { RecordToggle = 0x75, RecordToggleModifiers = (int)HotkeyModifiers.Control, ClickerToggle = 0x75, ClickerToggleModifiers = (int)HotkeyModifiers.Control };
+        Assert.True(comboDup.Validate().Count > 0, "相同主键与修饰键重复应无效");
+        Assert.True(comboDup.Clone().GetBinding(HotkeyKind.RecordToggle).Modifiers == HotkeyModifiers.Control, "克隆保留修饰键");
+        Assert.False(HotkeySettings.IsBindableKey(0x11), "Ctrl 不可绑定");
+        Assert.False(HotkeySettings.IsBindableKey(0x5B), "Win 不可绑定");
+        Assert.False(HotkeySettings.IsBindableKey(0x1B), "Esc 不可绑定");
+        Assert.False(HotkeySettings.IsBindableKey(0x02), "鼠标右键不可绑定");
+        Assert.True(HotkeySettings.IsBindableKey(0x41), "字母键可绑定");
+        Assert.True(HotkeySettings.IsBindableKey(0x25), "方向键可绑定");
 
         var settings = new AppSettings
         {
-            Hotkeys = new HotkeySettings { ClickerToggle = 0x70, RecordToggle = 0x71, PlaybackToggle = 0x72, PauseResume = 0x73 },
+            Hotkeys = new HotkeySettings
+            {
+                ClickerToggle = 0x70, RecordToggle = 0x71, PlaybackToggle = 0x72, PauseResume = 0x73,
+                ClickerToggleModifiers = (int)(HotkeyModifiers.Control | HotkeyModifiers.Alt)
+            },
             MinimizeOnStart = false,
             ShowHud = false
         };
@@ -267,6 +314,8 @@ internal static partial class Program
             var loaded = SettingsStore.Load(path);
             Assert.Equal(0x70, loaded.Hotkeys.ClickerToggle, "连点快捷键");
             Assert.Equal(0x73, loaded.Hotkeys.PauseResume, "暂停快捷键");
+            Assert.Equal(new HotkeyBinding(0x70, HotkeyModifiers.Control | HotkeyModifiers.Alt), loaded.Hotkeys.GetBinding(HotkeyKind.ClickerToggle), "修饰键组合随设置保存与加载");
+            Assert.Equal(0, loaded.Hotkeys.Validate().Count, "加载后的任意键绑定有效");
             Assert.False(loaded.MinimizeOnStart, "MinimizeOnStart");
             Assert.False(loaded.ShowHud, "ShowHud");
 
@@ -277,9 +326,45 @@ internal static partial class Program
             File.WriteAllText(path, """{"Hotkeys":{"ClickerToggle":70,"RecordToggle":70,"PlaybackToggle":72,"PauseResume":73}}""");
             var normalized = SettingsStore.Load(path);
             Assert.Equal(0x75, normalized.Hotkeys.ClickerToggle, "非法重复快捷键应回退默认值");
+            Assert.Equal(0x79, normalized.Hotkeys.TranslateSelection, "前四个快捷键回退后划词翻译仍为 F10");
+
+            // 旧版配置（没有 TranslateSelection）中用户已把 F10 分配给其他功能：保留用户按键，划词翻译自动换一个空闲功能键
+            File.WriteAllText(path, """{"Hotkeys":{"ClickerToggle":112,"RecordToggle":113,"PlaybackToggle":114,"PauseResume":121}}""");
+            var legacyF10 = SettingsStore.Load(path);
+            Assert.Equal(0x70, legacyF10.Hotkeys.ClickerToggle, "旧配置连点快捷键保留");
+            Assert.Equal(121, legacyF10.Hotkeys.PauseResume, "旧配置暂停键 F10 保留");
+            Assert.Equal(0x7A, legacyF10.Hotkeys.TranslateSelection, "划词翻译自动改用空闲的 F11");
+            Assert.Equal(0, legacyF10.Hotkeys.Validate().Count, "迁移后的快捷键全部有效且不重复");
+
+            // 划词翻译本身配置非法：只修复它，不影响前四个快捷键
+            File.WriteAllText(path, """{"Hotkeys":{"ClickerToggle":112,"RecordToggle":113,"PlaybackToggle":114,"PauseResume":115,"TranslateSelection":17}}""");
+            var invalidTranslate = SettingsStore.Load(path);
+            Assert.Equal(0x70, invalidTranslate.Hotkeys.ClickerToggle, "非法划词键不重置用户其它快捷键");
+            Assert.Equal(0x79, invalidTranslate.Hotkeys.TranslateSelection, "非法划词键（修饰键）回退为 F10");
+            Assert.Equal(0, invalidTranslate.Hotkeys.Validate().Count, "修复后快捷键有效");
+
+            // 用户显式设置的合法划词快捷键（含非功能键组合）保持不变
+            File.WriteAllText(path, """{"Hotkeys":{"ClickerToggle":112,"RecordToggle":113,"PlaybackToggle":114,"PauseResume":115,"TranslateSelection":123}}""");
+            var customTranslate = SettingsStore.Load(path);
+            Assert.Equal(123, customTranslate.Hotkeys.TranslateSelection, "自定义划词键 F12 保留");
+
+            File.WriteAllText(path, """{"Hotkeys":{"ClickerToggle":84,"ClickerToggleModifiers":3,"RecordToggle":85,"PlaybackToggle":86,"PauseResume":87,"TranslateSelection":67,"TranslateSelectionModifiers":2}}""");
+            var combosLoaded = SettingsStore.Load(path);
+            Assert.Equal(new HotkeyBinding(0x54, HotkeyModifiers.Control | HotkeyModifiers.Alt), combosLoaded.Hotkeys.GetBinding(HotkeyKind.ClickerToggle), "加载组合键 Ctrl+Alt+T");
+            Assert.Equal(new HotkeyBinding(0x43, HotkeyModifiers.Alt), combosLoaded.Hotkeys.GetBinding(HotkeyKind.TranslateSelection), "加载组合键 Alt+C");
+            Assert.Equal("Ctrl+Alt+T", HotkeyNames.Describe(combosLoaded.Hotkeys.GetBinding(HotkeyKind.ClickerToggle)), "组合键描述");
+            Assert.Equal(0, combosLoaded.Hotkeys.Validate().Count, "组合键配置有效");
+
+            // 旧版 JSON 没有修饰键字段：按无修饰键加载，不影响原有单键绑定
+            File.WriteAllText(path, """{"Hotkeys":{"ClickerToggle":65,"RecordToggle":66,"PlaybackToggle":67,"PauseResume":68,"TranslateSelection":70}}""");
+            var letters = SettingsStore.Load(path);
+            Assert.Equal(new HotkeyBinding(0x41, HotkeyModifiers.None), letters.Hotkeys.GetBinding(HotkeyKind.ClickerToggle), "旧格式字母主键按无修饰键加载");
+            Assert.Equal("A", HotkeyNames.ForVirtualKey(letters.Hotkeys.ClickerToggle), "字母键显示名");
+            Assert.Equal(0, letters.Hotkeys.Validate().Count, "字母单键配置有效");
 
             var missing = SettingsStore.Load(Path.Combine(dir, "missing.json"));
             Assert.Equal(0, missing.Hotkeys.Validate().Count, "缺失文件返回默认设置");
+            Assert.Equal("F10", HotkeyNames.ForVirtualKey(missing.Hotkeys.TranslateSelection), "默认设置划词键为 F10");
         }
         finally
         {

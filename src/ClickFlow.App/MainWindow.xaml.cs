@@ -167,6 +167,7 @@ public partial class MainWindow : Window
         InitTray();
         InitSearch();
         InitRag();
+        InitTranslate();
         RefreshHotkeyLabels();
         UpdateClickerVisuals();
         UpdateClickerIdleDisplay();
@@ -210,15 +211,17 @@ public partial class MainWindow : Window
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (ClickerPage == null || RecorderPage == null || SearchPage == null || RagPage == null) return;
+        if (ClickerPage == null || RecorderPage == null || SearchPage == null || RagPage == null || TranslatePage == null) return;
         string? page = (sender as FrameworkElement)?.Tag as string;
         ClickerPage.Visibility = page == "Clicker" ? Visibility.Visible : Visibility.Collapsed;
         RecorderPage.Visibility = page == "Recorder" ? Visibility.Visible : Visibility.Collapsed;
         SearchPage.Visibility = page == "Search" ? Visibility.Visible : Visibility.Collapsed;
         RagPage.Visibility = page == "Rag" ? Visibility.Visible : Visibility.Collapsed;
+        TranslatePage.Visibility = page == "Translate" ? Visibility.Visible : Visibility.Collapsed;
         if (page == "Clicker") UpdateCursorLive();
         if (page == "Search") OnSearchPageShown();
         if (page == "Rag") OnRagPageShown();
+        if (page == "Translate") OnTranslatePageShown();
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)
@@ -259,15 +262,20 @@ public partial class MainWindow : Window
 
     private void RefreshHotkeyLabels()
     {
-        string clicker = HotkeyNames.ForVirtualKey(_settings.Hotkeys.ClickerToggle);
-        string record = HotkeyNames.ForVirtualKey(_settings.Hotkeys.RecordToggle);
-        string playback = HotkeyNames.ForVirtualKey(_settings.Hotkeys.PlaybackToggle);
-        string pause = HotkeyNames.ForVirtualKey(_settings.Hotkeys.PauseResume);
+        var keys = _settings.Hotkeys;
+        string clicker = HotkeyNames.Describe(keys.GetBinding(HotkeyKind.ClickerToggle));
+        string record = HotkeyNames.Describe(keys.GetBinding(HotkeyKind.RecordToggle));
+        string playback = HotkeyNames.Describe(keys.GetBinding(HotkeyKind.PlaybackToggle));
+        string pause = HotkeyNames.Describe(keys.GetBinding(HotkeyKind.PauseResume));
+        string translate = HotkeyNames.Describe(keys.GetBinding(HotkeyKind.TranslateSelection));
 
         SideHotkeyClicker.Text = clicker;
         SideHotkeyRecorder.Text = record;
         SideHotkeyPlayback.Text = playback;
         SideHotkeyPause.Text = pause;
+        if (SideHotkeyTranslate != null) SideHotkeyTranslate.Text = translate;
+        if (TranslateSelectionHintText != null)
+            TranslateSelectionHintText.Text = $"在浏览器、PDF 阅读器、Word 等任意软件中选中单词、短语或段落，按 {translate} 即可在光标旁弹出译文小窗，不打断阅读。";
 
         ClickerStartHotkeyText.Text = clicker;
         ClickerPauseHotkeyText.Text = pause;
@@ -309,6 +317,10 @@ public partial class MainWindow : Window
 
             case HotkeyAction.PauseResume:
                 TogglePause();
+                break;
+
+            case HotkeyAction.TranslateSelection:
+                _ = TranslateSelectionFromHotkeyAsync();
                 break;
         }
     }
@@ -395,6 +407,7 @@ public partial class MainWindow : Window
         _toastTimer.Stop();
         DisposeSearch();
         DisposeRag();
+        DisposeTranslate();
         _pickingCoordinate = false;
         try { _clicker.Stop(); } catch { }
         try { _player.Stop(); } catch { }
@@ -409,6 +422,7 @@ public partial class MainWindow : Window
         _isClosing = true;
         DisposeSearch();
         DisposeRag();
+        DisposeTranslate();
         try { _hooks.Dispose(); } catch { }
         try { _hud.Close(); } catch { }
         try { _tray?.Dispose(); } catch { }
@@ -476,10 +490,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        string clickKey = HotkeyNames.ForVirtualKey(_settings.Hotkeys.ClickerToggle);
-        string recordKey = HotkeyNames.ForVirtualKey(_settings.Hotkeys.RecordToggle);
-        string playKey = HotkeyNames.ForVirtualKey(_settings.Hotkeys.PlaybackToggle);
-        string pauseKey = HotkeyNames.ForVirtualKey(_settings.Hotkeys.PauseResume);
+        var keys = _settings.Hotkeys;
+        string clickKey = HotkeyNames.Describe(keys.GetBinding(HotkeyKind.ClickerToggle));
+        string recordKey = HotkeyNames.Describe(keys.GetBinding(HotkeyKind.RecordToggle));
+        string playKey = HotkeyNames.Describe(keys.GetBinding(HotkeyKind.PlaybackToggle));
+        string pauseKey = HotkeyNames.Describe(keys.GetBinding(HotkeyKind.PauseResume));
 
         if (_activeTask == ActiveTask.Recording)
         {
