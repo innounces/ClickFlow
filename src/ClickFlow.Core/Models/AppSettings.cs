@@ -77,6 +77,9 @@ public sealed class AppSettings
     /// <summary>是否已经用默认目录（文档 / 桌面 / 下载）初始化过搜索范围；用户清空后不再自动添加。</summary>
     public bool SearchFoldersInitialized { get; set; }
 
+    /// <summary>知识库问答（RAG）的模型与检索设置。</summary>
+    public RagSettings Rag { get; set; } = new();
+
     public static AppSettings Defaults() => new();
 
     /// <summary>添加搜索文件夹（规范化为绝对路径、去重、限制数量）；返回是否实际添加。</summary>
@@ -171,6 +174,9 @@ public sealed class AppSettings
             }
         }
         SearchFolders = folders;
+
+        Rag ??= new RagSettings();
+        Rag.Normalize();
     }
 
     private void TrimRecentFiles()
@@ -202,7 +208,8 @@ public sealed class AppSettings
             .Select(e => new RecentMacroEntry { Path = e.Path, Name = e.Name })
             .ToList(),
         SearchFolders = (SearchFolders ?? new List<string>()).Where(f => !string.IsNullOrWhiteSpace(f)).ToList(),
-        SearchFoldersInitialized = SearchFoldersInitialized
+        SearchFoldersInitialized = SearchFoldersInitialized,
+        Rag = (Rag ?? new RagSettings()).Clone()
     };
 }
 

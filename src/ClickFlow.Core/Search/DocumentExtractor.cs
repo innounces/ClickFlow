@@ -5,6 +5,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using UglyToad.PdfPig;
 using A = DocumentFormat.OpenXml.Drawing;
+using P = DocumentFormat.OpenXml.Presentation;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace ClickFlow.Core.Search;
@@ -13,9 +14,13 @@ namespace ClickFlow.Core.Search;
 /// 从受支持的文档中提取纯文本（PDF / docx / xlsx / pptx / Markdown / 纯文本）。
 /// 旧版 .doc / .xls / .ppt 通过注入的 <see cref="LegacyTextExtractor"/> 委托处理。
 /// 输出统一为单行空白归一化文本，并按 <see cref="SearchDocumentTypes.MaxCharsPerDocument"/> 截断。
+/// 同时记录正文区块位置（页 / 幻灯片 / 工作表 / 章节 / 行号）供知识库问答标注出处。
 /// </summary>
 public static class DocumentExtractor
 {
+    /// <summary>纯文本按行记录位置时的最大行区块数，超出后剩余内容并入最后一个区块。</summary>
+    private const int MaxPlainTextSections = 50_000;
+
     static DocumentExtractor()
     {
         // 纯文本可能是 GBK/GB18030 编码，需要注册代码页提供程序
@@ -66,21 +71,36 @@ public static class DocumentExtractor
                 }
 
                 if (!legacy.Success) return DocumentExtractResult.Failed(Shorten(legacy.Error ?? "旧版 Office 解析失败"));
-                return DocumentExtractResult.Ok(NormalizeText(legacy.Text));
+                return BuildResult(new List<(string Label, string Raw)> { ("", legacy.Text ?? "") });
             }
 
-            string raw = kind switch
+            List<(string Label, string Raw)> parts;
+            switch (kind)
             {
-                SearchDocKind.Pdf => ExtractPdf(path, ct),
-                SearchDocKind.Word => ExtractDocx(path, ct),
-                SearchDocKind.Excel => ExtractXlsx(path, ct),
-                SearchDocKind.PowerPoint => ExtractPptx(path, ct),
-                SearchDocKind.Markdown => CleanMarkdown(DecodeText(File.ReadAllBytes(path))),
-                SearchDocKind.Text => DecodeText(File.ReadAllBytes(path)),
-                _ => ""
-            };
+                case SearchDocKind.Pdf:
+                    parts = ExtractPdfParts(path, ct);
+                    break;
+                case SearchDocKind.Word:
+                    parts = ExtractDocxParts(path, ct);
+                    break;
+                case SearchDocKind.Excel:
+                    parts = ExtractXlsxParts(path, ct);
+                    break;
+                case SearchDocKind.PowerPoint:
+                    parts = ExtractPptxParts(path, ct);
+                    break;
+                case SearchDocKind.Markdown:
+                    parts = ExtractMarkdownParts(DecodeText(File.ReadAllBytes(path)));
+                    break;
+                case SearchDocKind.Text:
+                    parts = ExtractPlainTextParts(DecodeText(File.ReadAllBytes(path)));
+                    break;
+                default:
+                    parts = new List<(string, string)>();
+                    break;
+            }
 
-            return DocumentExtractResult.Ok(NormalizeText(raw));
+            return BuildResult(parts, lineSections: kind == SearchDocKind.Text);
         }
         catch (OperationCanceledException)
         {
@@ -90,6 +110,42 @@ public static class DocumentExtractor
         {
             return DocumentExtractResult.Failed(Shorten(ex.Message));
         }
+    }
+
+    /// <summary>
+    /// 把若干原始文本区块归一化并拼接成最终正文，同时记录每个区块在正文中的偏移。
+    /// 结果与「先把所有区块拼起来再整体归一化」完全一致（区块之间以单个空格分隔）。
+    /// </summary>
+    private static DocumentExtractResult BuildResult(List<(string Label, string Raw)> parts, bool lineSections = false)
+    {
+        int max = SearchDocumentTypes.MaxCharsPerDocument;
+        var sb = new StringBuilder();
+        var sections = new List<DocumentSection>();
+        var kind = lineSections ? DocumentSectionKind.Line : DocumentSectionKind.Block;
+
+        foreach (var (label, raw) in parts)
+        {
+            if (string.IsNullOrEmpty(raw)) continue;
+            string norm = NormalizeText(raw);
+            if (norm.Length == 0) continue;
+
+            if (sb.Length > 0)
+            {
+                if (sb.Length >= max) break;
+                sb.Append(' ');
+                if (sb.Length >= max) break;
+            }
+
+            int remaining = max - sb.Length;
+            if (remaining <= 0) break;
+            string piece = norm.Length > remaining ? norm[..remaining] : norm;
+            int start = sb.Length;
+            sb.Append(piece);
+            sections.Add(new DocumentSection(start, piece.Length, label ?? "", kind));
+            if (piece.Length < norm.Length) break;
+        }
+
+        return DocumentExtractResult.Ok(sb.ToString(), sections);
     }
 
     /// <summary>空白归一化：把连续空白/控制字符折叠为单个空格，去掉零宽字符与 BOM，限制最大长度。</summary>
@@ -125,13 +181,21 @@ public static class DocumentExtractor
         return text.Length > 180 ? text[..180] + "…" : text;
     }
 
+    private static string ShortenLabel(string? text, int maxChars)
+    {
+        string clean = NormalizeText(text);
+        return clean.Length > maxChars ? clean[..maxChars] + "…" : clean;
+    }
+
     // ===================== PDF =====================
 
-    private static string ExtractPdf(string path, CancellationToken ct)
+    private static List<(string Label, string Raw)> ExtractPdfParts(string path, CancellationToken ct)
     {
+        var parts = new List<(string Label, string Raw)>();
         using var document = PdfDocument.Open(path);
-        var sb = new StringBuilder();
         int pageIndex = 0;
+        long total = 0;
+        long limit = SearchDocumentTypes.MaxCharsPerDocument * 2L;
         foreach (var page in document.GetPages())
         {
             ct.ThrowIfCancellationRequested();
@@ -146,59 +210,105 @@ public static class DocumentExtractor
                 continue; // 单页解析失败时跳过该页
             }
             if (text.Length == 0) continue;
-            sb.Append(text).Append(' ');
-            if (sb.Length > SearchDocumentTypes.MaxCharsPerDocument * 2) break;
+            parts.Add(($"第 {pageIndex} 页", text));
+            total += text.Length + 1;
+            if (total > limit) break;
         }
-        return sb.ToString();
+        return parts;
     }
 
     // ===================== Word (.docx) =====================
 
-    private static string ExtractDocx(string path, CancellationToken ct)
+    private static List<(string Label, string Raw)> ExtractDocxParts(string path, CancellationToken ct)
     {
+        var parts = new List<(string Label, string Raw)>();
         using var doc = WordprocessingDocument.Open(path, false);
         var main = doc.MainDocumentPart;
-        if (main?.Document?.Body == null) return "";
+        if (main?.Document?.Body == null) return parts;
 
-        var sb = new StringBuilder();
-        AppendWordPart(main.Document.Body, sb, ct);
+        AppendWordPart(main.Document.Body, parts, ct, detectHeadings: true, defaultLabel: "正文");
         foreach (var header in main.HeaderParts)
         {
             ct.ThrowIfCancellationRequested();
-            AppendWordPart(header.Header, sb, ct);
+            AppendWordPart(header.Header, parts, ct, detectHeadings: false, defaultLabel: "页眉");
         }
         foreach (var footer in main.FooterParts)
         {
             ct.ThrowIfCancellationRequested();
-            AppendWordPart(footer.Footer, sb, ct);
+            AppendWordPart(footer.Footer, parts, ct, detectHeadings: false, defaultLabel: "页脚");
         }
-        return sb.ToString();
+        return parts;
     }
 
-    private static void AppendWordPart(OpenXmlElement? root, StringBuilder sb, CancellationToken ct)
+    private static void AppendWordPart(OpenXmlElement? root, List<(string Label, string Raw)> parts, CancellationToken ct,
+        bool detectHeadings, string defaultLabel)
     {
         if (root == null) return;
-        int max = SearchDocumentTypes.MaxCharsPerDocument * 2;
+        long max = SearchDocumentTypes.MaxCharsPerDocument * 2L;
+        long total = 0;
+        string currentLabel = defaultLabel;
+        var buffer = new StringBuilder();
+
+        void Flush()
+        {
+            if (buffer.Length == 0) return;
+            parts.Add((currentLabel, buffer.ToString()));
+            buffer.Clear();
+        }
+
         foreach (var paragraph in root.Descendants<W.Paragraph>())
         {
             ct.ThrowIfCancellationRequested();
-            if (sb.Length > max) return;
+            if (total > max) break;
             string text = paragraph.InnerText;
             if (text.Length == 0) continue;
-            sb.Append(text).Append(' ');
+            if (detectHeadings && TryGetHeadingLabel(paragraph, text, out string headingLabel))
+            {
+                Flush();
+                currentLabel = headingLabel;
+            }
+            buffer.Append(text).Append(' ');
+            total += text.Length + 1;
         }
+        Flush();
+    }
+
+    private static bool TryGetHeadingLabel(W.Paragraph paragraph, string text, out string label)
+    {
+        label = "";
+        var pPr = paragraph.ParagraphProperties;
+        if (pPr == null) return false;
+
+        bool isHeading = false;
+        int? outline = pPr.OutlineLevel?.Val?.Value;
+        if (outline is >= 0 and <= 8) isHeading = true;
+        string? styleId = pPr.ParagraphStyleId?.Val?.Value;
+        if (!string.IsNullOrEmpty(styleId) &&
+            (styleId.StartsWith("Heading", StringComparison.OrdinalIgnoreCase)
+             || styleId.StartsWith("标题", StringComparison.Ordinal)
+             || styleId.Equals("Title", StringComparison.OrdinalIgnoreCase)))
+        {
+            isHeading = true;
+        }
+        if (!isHeading) return false;
+
+        string clean = ShortenLabel(text, 40);
+        if (clean.Length == 0) return false;
+        label = $"章节「{clean}」";
+        return true;
     }
 
     // ===================== Excel (.xlsx / .xlsm) =====================
 
-    private static string ExtractXlsx(string path, CancellationToken ct)
+    private static List<(string Label, string Raw)> ExtractXlsxParts(string path, CancellationToken ct)
     {
+        var parts = new List<(string Label, string Raw)>();
         using var doc = SpreadsheetDocument.Open(path, false);
         var workbookPart = doc.WorkbookPart;
-        if (workbookPart == null) return "";
+        if (workbookPart == null) return parts;
 
-        var sb = new StringBuilder();
-        int max = SearchDocumentTypes.MaxCharsPerDocument * 2;
+        long max = SearchDocumentTypes.MaxCharsPerDocument * 2L;
+        long total = 0;
 
         var sharedStrings = new List<string>();
         var table = workbookPart.SharedStringTablePart?.SharedStringTable;
@@ -208,25 +318,64 @@ public static class DocumentExtractor
                 sharedStrings.Add(item.InnerText);
         }
 
+        var sheetNames = new Dictionary<WorksheetPart, string>();
+        try
+        {
+            var sheets = workbookPart.Workbook?.Sheets;
+            if (sheets != null)
+            {
+                foreach (var sheet in sheets.Elements<Sheet>())
+                {
+                    string? relId = sheet.Id?.Value;
+                    string? name = sheet.Name?.Value;
+                    if (string.IsNullOrEmpty(relId) || string.IsNullOrEmpty(name)) continue;
+                    try
+                    {
+                        if (workbookPart.GetPartById(relId) is WorksheetPart wsPart)
+                            sheetNames[wsPart] = name;
+                    }
+                    catch
+                    {
+                        // 忽略无法关联的工作表
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // 忽略工作表名称读取失败，回退为序号
+        }
+
+        int index = 0;
         foreach (var sheetPart in workbookPart.WorksheetParts)
         {
             ct.ThrowIfCancellationRequested();
+            index++;
             var sheetData = sheetPart.Worksheet?.GetFirstChild<SheetData>();
             if (sheetData == null) continue;
 
+            var buffer = new StringBuilder();
             foreach (var row in sheetData.Elements<Row>())
             {
                 ct.ThrowIfCancellationRequested();
-                if (sb.Length > max) return sb.ToString();
+                if (total + buffer.Length > max) break;
                 foreach (var cell in row.Elements<Cell>())
                 {
                     string? value = ReadCellText(cell, sharedStrings);
                     if (string.IsNullOrEmpty(value)) continue;
-                    sb.Append(value).Append(' ');
+                    buffer.Append(value).Append(' ');
                 }
             }
+            if (buffer.Length == 0) continue;
+
+            string label = sheetNames.TryGetValue(sheetPart, out string? sheetName) && !string.IsNullOrWhiteSpace(sheetName)
+                ? $"工作表「{ShortenLabel(sheetName, 30)}」"
+                : $"工作表 {index}";
+            parts.Add((label, buffer.ToString()));
+            total += buffer.Length;
+            if (total > max) break;
         }
-        return sb.ToString();
+        return parts;
     }
 
     private static string? ReadCellText(Cell cell, List<string> sharedStrings)
@@ -247,24 +396,74 @@ public static class DocumentExtractor
 
     // ===================== PowerPoint (.pptx / .ppsx) =====================
 
-    private static string ExtractPptx(string path, CancellationToken ct)
+    private static List<(string Label, string Raw)> ExtractPptxParts(string path, CancellationToken ct)
     {
+        var parts = new List<(string Label, string Raw)>();
         using var doc = PresentationDocument.Open(path, false);
         var presentationPart = doc.PresentationPart;
-        if (presentationPart == null) return "";
+        if (presentationPart == null) return parts;
 
-        var sb = new StringBuilder();
-        int max = SearchDocumentTypes.MaxCharsPerDocument * 2;
+        long max = SearchDocumentTypes.MaxCharsPerDocument * 2L;
+        long total = 0;
 
+        // 幻灯片在包内的部件顺序不一定等于放映顺序，按 SlideIdList 计算页码
+        var slideNumbers = new Dictionary<SlidePart, int>();
+        try
+        {
+            var slideIdList = presentationPart.Presentation?.SlideIdList;
+            if (slideIdList != null)
+            {
+                int number = 0;
+                foreach (var slideId in slideIdList.Elements<P.SlideId>())
+                {
+                    number++;
+                    string? relId = slideId.RelationshipId?.Value;
+                    if (string.IsNullOrEmpty(relId)) continue;
+                    try
+                    {
+                        if (presentationPart.GetPartById(relId) is SlidePart sp)
+                            slideNumbers[sp] = number;
+                    }
+                    catch
+                    {
+                        // 忽略无法关联的幻灯片
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // 忽略幻灯片顺序读取失败，回退为枚举序号
+        }
+
+        int fallback = 0;
         foreach (var slidePart in presentationPart.SlideParts)
         {
             ct.ThrowIfCancellationRequested();
-            if (sb.Length > max) break;
-            AppendDrawingPart(slidePart.Slide, sb, ct);
+            fallback++;
+            if (total > max) break;
+            int number = slideNumbers.TryGetValue(slidePart, out int n) ? n : fallback;
+
+            var buffer = new StringBuilder();
+            AppendDrawingPart(slidePart.Slide, buffer, ct);
+            if (buffer.Length > 0)
+            {
+                parts.Add(($"幻灯片 {number}", buffer.ToString()));
+                total += buffer.Length + 1;
+            }
+
             if (slidePart.NotesSlidePart?.NotesSlide is { } notes)
-                AppendDrawingPart(notes, sb, ct);
+            {
+                var notesBuffer = new StringBuilder();
+                AppendDrawingPart(notes, notesBuffer, ct);
+                if (notesBuffer.Length > 0)
+                {
+                    parts.Add(($"幻灯片 {number} · 备注", notesBuffer.ToString()));
+                    total += notesBuffer.Length + 1;
+                }
+            }
         }
-        return sb.ToString();
+        return parts;
     }
 
     private static void AppendDrawingPart(OpenXmlElement? root, StringBuilder sb, CancellationToken ct)
@@ -284,8 +483,15 @@ public static class DocumentExtractor
     /// <summary>去掉常见 Markdown 标记（标题 #、引用 &gt;、列表符号、强调 * / ~、行内代码 `、链接 URL、代码围栏），只保留可读文字。</summary>
     public static string CleanMarkdown(string markdown)
     {
-        if (string.IsNullOrEmpty(markdown)) return "";
-        var sb = new StringBuilder(markdown.Length);
+        var lines = CleanMarkdownLines(markdown);
+        return string.Join('\n', lines.Select(l => l.Text));
+    }
+
+    private static List<(string Text, string? Heading)> CleanMarkdownLines(string markdown)
+    {
+        var lines = new List<(string Text, string? Heading)>();
+        if (string.IsNullOrEmpty(markdown)) return lines;
+
         foreach (string rawLine in markdown.Split('\n'))
         {
             string line = rawLine.Trim();
@@ -294,10 +500,14 @@ public static class DocumentExtractor
                 continue; // 代码围栏行只保留其中的代码内容
 
             // 标题 #
+            bool isHeading = false;
             int i = 0;
             while (i < line.Length && line[i] == '#') i++;
             if (i is > 0 and <= 6 && (i == line.Length || line[i] == ' ' || line[i] == '\t'))
+            {
                 line = line[i..].TrimStart();
+                isHeading = true;
+            }
 
             // 引用 >
             while (line.Length > 0 && line[0] == '>')
@@ -315,9 +525,36 @@ public static class DocumentExtractor
 
             line = StripMarkdownInline(line);
             if (line.Length == 0) continue;
-            sb.Append(line).Append('\n');
+            lines.Add((line, isHeading ? ShortenLabel(line, 40) : null));
         }
-        return sb.ToString();
+        return lines;
+    }
+
+    private static List<(string Label, string Raw)> ExtractMarkdownParts(string markdown)
+    {
+        var parts = new List<(string Label, string Raw)>();
+        var lines = CleanMarkdownLines(markdown);
+        string currentLabel = "正文";
+        var buffer = new StringBuilder();
+
+        void Flush()
+        {
+            if (buffer.Length == 0) return;
+            parts.Add((currentLabel, buffer.ToString()));
+            buffer.Clear();
+        }
+
+        foreach (var (text, heading) in lines)
+        {
+            if (heading != null)
+            {
+                Flush();
+                currentLabel = heading.Length > 0 ? $"章节「{heading}」" : "";
+            }
+            buffer.Append(text).Append(' ');
+        }
+        Flush();
+        return parts;
     }
 
     private static string StripMarkdownInline(string line)
@@ -350,6 +587,28 @@ public static class DocumentExtractor
     }
 
     // ===================== 纯文本 / Markdown =====================
+
+    /// <summary>纯文本按原始行拆成区块（记录行号），超过上限后其余行并入最后一个区块。</summary>
+    private static List<(string Label, string Raw)> ExtractPlainTextParts(string text)
+    {
+        var parts = new List<(string Label, string Raw)>();
+        if (text.Length == 0) return parts;
+
+        string[] lines = text.Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            if (parts.Count >= MaxPlainTextSections)
+            {
+                // 超出区块上限：把后续行合并到最后一个区块，正文内容不丢失
+                var last = parts[^1];
+                parts[^1] = (last.Label, last.Raw + " " + line);
+                continue;
+            }
+            parts.Add(($"第 {i + 1} 行", line));
+        }
+        return parts;
+    }
 
     /// <summary>按 BOM → UTF-8（严格）→ GB18030 的顺序解码字节。</summary>
     public static string DecodeText(byte[] bytes)

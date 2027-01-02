@@ -31,8 +31,40 @@ public static class AppPaths
     }
 
     /// <summary>全文搜索索引目录（元数据 + 文档正文内容），放在本机用户数据目录，不随漫游配置同步。</summary>
-    public static string SearchIndexDirectory => ResolveSearchIndexDirectory(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+    public static string SearchIndexDirectory
+    {
+        get
+        {
+            string? dataRoot = DataRootOverride;
+            return dataRoot != null
+                ? Path.Combine(dataRoot, "search-index")
+                : ResolveSearchIndexDirectory(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        }
+    }
+
+    /// <summary>知识库问答数据目录（向量缓存等），与全文索引同在本机用户数据目录下。</summary>
+    public static string RagDataDirectory
+    {
+        get
+        {
+            string? dataRoot = DataRootOverride;
+            return dataRoot != null
+                ? Path.Combine(dataRoot, "rag-index")
+                : ResolveRagDataDirectory(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        }
+    }
+
+    /// <summary>环境变量 CLICKFLOW_DATA_DIR 可整体重定向本机数据目录（用于自动化测试隔离真实数据）。</summary>
+    private static string? DataRootOverride
+    {
+        get
+        {
+            string? overridden = Environment.GetEnvironmentVariable("CLICKFLOW_DATA_DIR");
+            if (string.IsNullOrWhiteSpace(overridden)) return null;
+            try { return Path.GetFullPath(overridden.Trim()); }
+            catch { return null; }
+        }
+    }
 
     /// <summary>根据给定的本地应用数据目录解析全文索引目录（便于测试）。</summary>
     public static string ResolveSearchIndexDirectory(string localAppDataDirectory)
@@ -40,6 +72,14 @@ public static class AppPaths
         if (string.IsNullOrWhiteSpace(localAppDataDirectory))
             localAppDataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return Path.Combine(Path.GetFullPath(localAppDataDirectory), "ClickFlow", "search-index");
+    }
+
+    /// <summary>根据给定的本地应用数据目录解析知识库问答数据目录（便于测试）。</summary>
+    public static string ResolveRagDataDirectory(string localAppDataDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(localAppDataDirectory))
+            localAppDataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(Path.GetFullPath(localAppDataDirectory), "ClickFlow", "rag-index");
     }
 
     /// <summary>判断文件是否位于默认录制目录中。</summary>

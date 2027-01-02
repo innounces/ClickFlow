@@ -166,6 +166,7 @@ public partial class MainWindow : Window
         RecordingsDirText.ToolTip = EnsureRecordingsDirectorySafe();
         InitTray();
         InitSearch();
+        InitRag();
         RefreshHotkeyLabels();
         UpdateClickerVisuals();
         UpdateClickerIdleDisplay();
@@ -209,13 +210,15 @@ public partial class MainWindow : Window
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (ClickerPage == null || RecorderPage == null || SearchPage == null) return;
+        if (ClickerPage == null || RecorderPage == null || SearchPage == null || RagPage == null) return;
         string? page = (sender as FrameworkElement)?.Tag as string;
         ClickerPage.Visibility = page == "Clicker" ? Visibility.Visible : Visibility.Collapsed;
         RecorderPage.Visibility = page == "Recorder" ? Visibility.Visible : Visibility.Collapsed;
         SearchPage.Visibility = page == "Search" ? Visibility.Visible : Visibility.Collapsed;
+        RagPage.Visibility = page == "Rag" ? Visibility.Visible : Visibility.Collapsed;
         if (page == "Clicker") UpdateCursorLive();
         if (page == "Search") OnSearchPageShown();
+        if (page == "Rag") OnRagPageShown();
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)
@@ -391,6 +394,7 @@ public partial class MainWindow : Window
         _cursorTimer.Stop();
         _toastTimer.Stop();
         DisposeSearch();
+        DisposeRag();
         _pickingCoordinate = false;
         try { _clicker.Stop(); } catch { }
         try { _player.Stop(); } catch { }
@@ -404,6 +408,7 @@ public partial class MainWindow : Window
     {
         _isClosing = true;
         DisposeSearch();
+        DisposeRag();
         try { _hooks.Dispose(); } catch { }
         try { _hud.Close(); } catch { }
         try { _tray?.Dispose(); } catch { }

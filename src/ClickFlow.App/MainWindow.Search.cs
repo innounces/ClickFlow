@@ -18,6 +18,7 @@ namespace ClickFlow.App;
 public partial class MainWindow
 {
     private SearchIndexer? _searchIndexer;
+    private SearchIndexStore? _searchStore;
     private readonly List<FileSystemWatcher> _searchWatchers = new();
     private readonly ObservableCollection<SearchFolderItem> _searchFolderItems = new();
     private DispatcherTimer? _searchInputTimer;
@@ -62,8 +63,8 @@ public partial class MainWindow
             };
 
             _searchCts = new CancellationTokenSource();
-            var store = new SearchIndexStore(AppPaths.SearchIndexDirectory);
-            _searchIndexer = new SearchIndexer(store, () => _settings.SearchFolders, LegacyOfficeExtractor.ExtractInChildProcess);
+            _searchStore = new SearchIndexStore(AppPaths.SearchIndexDirectory);
+            _searchIndexer = new SearchIndexer(_searchStore, () => _settings.SearchFolders, LegacyOfficeExtractor.ExtractInChildProcess);
             _searchSnapshot = _searchIndexer.CurrentSnapshot;
 
             ApplySearchSnapshotUi();
@@ -240,6 +241,7 @@ public partial class MainWindow
                 ApplySearchSnapshotUi();
                 UpdateSearchEmptyState();
                 if (!string.IsNullOrWhiteSpace(SearchBox.Text)) ExecuteSearch();
+                if (_ragInitialized && !_isClosing) _ = RefreshRagIndexAsync();
             } while (_searchRefreshQueued && !_isClosing);
         }
         catch (OperationCanceledException)

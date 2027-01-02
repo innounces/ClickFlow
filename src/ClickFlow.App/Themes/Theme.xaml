@@ -588,6 +588,7 @@
     </Style>
 
     <!-- ===================== Tooltip ===================== -->
+    <!-- 统一限制宽度并自动换行：长路径、长摘要等提示不会拉成横跨屏幕的一整行 -->
     <Style TargetType="ToolTip">
         <Setter Property="Background" Value="#0F172A"/>
         <Setter Property="Foreground" Value="White"/>
@@ -595,11 +596,14 @@
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Padding" Value="9,5"/>
         <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="MaxWidth" Value="440"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
                     <Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter/>
+                        <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" MaxWidth="420" LineHeight="18"
+                                   Foreground="{TemplateBinding Foreground}" FontFamily="{TemplateBinding FontFamily}"
+                                   FontSize="{TemplateBinding FontSize}"/>
                     </Border>
                 </ControlTemplate>
             </Setter.Value>

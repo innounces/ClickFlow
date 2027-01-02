@@ -22,7 +22,7 @@ using static ClickFlow.Tests.TestRunner;
 
 namespace ClickFlow.Tests;
 
-internal static class Program
+internal static partial class Program
 {
     [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint period);
     [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint period);
@@ -41,6 +41,14 @@ internal static class Program
             Run("Document extraction (docx/xlsx/pptx/pdf/text)", TestDocumentExtraction);
             Run("Search index, query & snippets", TestSearchIndex);
             Run("Search folder settings", TestSearchFolderSettings);
+            Run("RAG document sections & offsets", TestRagDocumentSections);
+            Run("RAG text chunker", TestRagTextChunker);
+            Run("RAG BM25 index & query", TestRagBm25Index);
+            Run("RAG vector cache, fusion & fallback", TestRagVectorAndFusion);
+            Run("RAG ask with citations (fake models)", TestRagAskWithCitations);
+            Run("RAG settings, endpoints & storage", TestRagSettingsAndEndpoints);
+            Run("RAG OpenAI-compatible client (local server)", TestRagApiClient);
+            Run("RAG end-to-end from search index", TestRagEndToEndFromIndex);
             Run("AppPaths recordings directory", TestAppPaths);
             Run("MacroValidator screen bounds", TestMacroValidator);
             Run("ClickerEngine count mode & precision", TestClickerCount);

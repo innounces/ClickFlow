@@ -11,7 +11,8 @@ namespace ClickFlow.Core.Search;
 /// </summary>
 public sealed class SearchIndexStore
 {
-    private const int FormatVersion = 1;
+    // 版本 2：新增正文区块位置（<hash>.sections.json）；旧版索引在启动后会整体重新解析一次以补齐位置
+    private const int FormatVersion = 2;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -19,6 +20,14 @@ public sealed class SearchIndexStore
         PropertyNameCaseInsensitive = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
+
+    private sealed class SectionDto
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("s")] public int S { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("l")] public int L { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("t")] public string T { get; set; } = "";
+        [System.Text.Json.Serialization.JsonPropertyName("k")] public int K { get; set; }
+    }
 
     private sealed class IndexFile
     {
@@ -36,6 +45,9 @@ public sealed class SearchIndexStore
     public string IndexFilePath => Path.Combine(Directory, "index.json");
 
     public string ContentDirectory => Path.Combine(Directory, "content");
+
+    /// <summary>正文区块位置目录（每个正文文件对应一个 &lt;hash&gt;.json）。</summary>
+    public string SectionsDirectory => Path.Combine(Directory, "sections");
 
     /// <summary>文档路径对应的内容文件名（路径小写后取 SHA-1，同名文件不会冲突）。</summary>
     public string ContentFileNameFor(string documentPath)
@@ -90,6 +102,51 @@ public sealed class SearchIndexStore
         return fileName;
     }
 
+    /// <summary>正文对应的区块位置文件名（保存在 sections 目录，与正文文件同名不同扩展名）。</summary>
+    public string SectionsFileNameFor(string contentFile)
+    {
+        string name = Path.GetFileName(contentFile);
+        int dot = name.LastIndexOf('.');
+        string stem = dot > 0 ? name[..dot] : name;
+        return stem + ".json";
+    }
+
+    /// <summary>保存文档的正文区块位置（原子写入）；失败时抛出异常，由调用方决定是否忽略。</summary>
+    public void WriteSections(string contentFile, IReadOnlyList<DocumentSection>? sections)
+    {
+        if (sections == null || sections.Count == 0) return;
+        System.IO.Directory.CreateDirectory(SectionsDirectory);
+        string path = Path.Combine(SectionsDirectory, SectionsFileNameFor(contentFile));
+        var dto = new List<SectionDto>(sections.Count);
+        foreach (var section in sections)
+            dto.Add(new SectionDto { S = section.Start, L = section.Length, T = section.Label ?? "", K = (int)section.Kind });
+        WriteAtomic(path, JsonSerializer.Serialize(dto, JsonOptions));
+    }
+
+    /// <summary>读取文档的正文区块位置；文件不存在或损坏时返回 null。</summary>
+    public List<DocumentSection>? ReadSections(string? contentFile)
+    {
+        if (string.IsNullOrWhiteSpace(contentFile)) return null;
+        try
+        {
+            string path = Path.Combine(SectionsDirectory, SectionsFileNameFor(contentFile));
+            if (!File.Exists(path)) return null;
+            var dto = JsonSerializer.Deserialize<List<SectionDto>>(File.ReadAllText(path, Encoding.UTF8), JsonOptions);
+            if (dto == null) return null;
+            var result = new List<DocumentSection>(dto.Count);
+            foreach (var item in dto)
+            {
+                if (item == null || item.S < 0 || item.L < 0) continue;
+                result.Add(new DocumentSection(item.S, item.L, item.T ?? "", item.K == (int)DocumentSectionKind.Line ? DocumentSectionKind.Line : DocumentSectionKind.Block));
+            }
+            return result;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public string? ReadContent(string? contentFile)
     {
         if (string.IsNullOrWhiteSpace(contentFile)) return null;
@@ -111,6 +168,8 @@ public sealed class SearchIndexStore
         {
             string path = ContentPath(contentFile);
             if (File.Exists(path)) File.Delete(path);
+            string sections = Path.Combine(SectionsDirectory, SectionsFileNameFor(contentFile));
+            if (File.Exists(sections)) File.Delete(sections);
         }
         catch
         {
@@ -124,6 +183,8 @@ public sealed class SearchIndexStore
         {
             if (System.IO.Directory.Exists(ContentDirectory))
                 System.IO.Directory.Delete(ContentDirectory, recursive: true);
+            if (System.IO.Directory.Exists(SectionsDirectory))
+                System.IO.Directory.Delete(SectionsDirectory, recursive: true);
         }
         catch
         {
@@ -131,17 +192,32 @@ public sealed class SearchIndexStore
         }
     }
 
-    /// <summary>删除内容目录中不再被索引引用的文件。</summary>
+    /// <summary>删除内容目录（以及区块位置目录）中不再被索引引用的文件。</summary>
     public void PruneContent(IEnumerable<string> keepContentFiles)
     {
         try
         {
-            if (!System.IO.Directory.Exists(ContentDirectory)) return;
-            var keep = new HashSet<string>(keepContentFiles, StringComparer.OrdinalIgnoreCase);
-            foreach (string file in System.IO.Directory.EnumerateFiles(ContentDirectory))
+            var keepContent = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var keepSections = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string name in keepContentFiles)
             {
-                if (!keep.Contains(Path.GetFileName(file)))
+                if (string.IsNullOrWhiteSpace(name)) continue;
+                keepContent.Add(name);
+                keepSections.Add(SectionsFileNameFor(name));
+            }
+            if (System.IO.Directory.Exists(ContentDirectory))
+            {
+                foreach (string file in System.IO.Directory.EnumerateFiles(ContentDirectory))
                 {
+                    if (keepContent.Contains(Path.GetFileName(file))) continue;
+                    try { File.Delete(file); } catch { }
+                }
+            }
+            if (System.IO.Directory.Exists(SectionsDirectory))
+            {
+                foreach (string file in System.IO.Directory.EnumerateFiles(SectionsDirectory))
+                {
+                    if (keepSections.Contains(Path.GetFileName(file))) continue;
                     try { File.Delete(file); } catch { }
                 }
             }

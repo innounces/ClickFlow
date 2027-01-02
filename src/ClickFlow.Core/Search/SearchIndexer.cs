@@ -188,6 +188,14 @@ public sealed class SearchIndexer
                     entry.Status = SearchIndexStatus.Ok;
                     entry.ContentFile = _store.WriteContent(path, result.Text);
                     entry.CharCount = result.Text.Length;
+                    try
+                    {
+                        _store.WriteSections(entry.ContentFile, result.Sections);
+                    }
+                    catch
+                    {
+                        // 位置信息写入失败不影响全文检索，仅知识库问答会缺少页码范围
+                    }
                     _docs[path] = new IndexedDocument
                     {
                         Entry = entry,

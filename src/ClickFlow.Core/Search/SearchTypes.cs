@@ -24,6 +24,22 @@ public enum SearchExtractStatus
     Failed
 }
 
+/// <summary>正文区块的粒度：Block 为页 / 幻灯片 / 工作表 / 章节等结构区块，Line 为纯文本的逐行区块。</summary>
+public enum DocumentSectionKind
+{
+    Block = 0,
+    Line = 1
+}
+
+/// <summary>
+/// 文档正文中的一个位置区块（PDF 页、幻灯片、工作表、章节、文本行等），Start/Length 指向提取后正文中的区间。
+/// 供知识库问答标注出处位置使用；同一文档的区块按 Start 升序排列、互不重叠。
+/// </summary>
+public sealed record DocumentSection(int Start, int Length, string Label, DocumentSectionKind Kind = DocumentSectionKind.Block)
+{
+    public int End => Start + Length;
+}
+
 /// <summary>单个文档的正文提取结果。Text 已做空白归一化。</summary>
 public sealed class DocumentExtractResult
 {
@@ -31,9 +47,17 @@ public sealed class DocumentExtractResult
     public string Text { get; init; } = "";
     public string? Error { get; init; }
 
-    public static DocumentExtractResult Ok(string text) => text.Length == 0
+    /// <summary>正文区块位置信息（可能有缺失或为空，例如旧版 Office 文档）。</summary>
+    public IReadOnlyList<DocumentSection> Sections { get; init; } = Array.Empty<DocumentSection>();
+
+    public static DocumentExtractResult Ok(string text, IReadOnlyList<DocumentSection>? sections = null) => text.Length == 0
         ? NoText()
-        : new DocumentExtractResult { Status = SearchExtractStatus.Ok, Text = text };
+        : new DocumentExtractResult
+        {
+            Status = SearchExtractStatus.Ok,
+            Text = text,
+            Sections = sections ?? Array.Empty<DocumentSection>()
+        };
 
     public static DocumentExtractResult NoText() => new() { Status = SearchExtractStatus.NoText };
 

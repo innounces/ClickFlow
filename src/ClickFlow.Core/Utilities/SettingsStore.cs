@@ -12,10 +12,23 @@ public static class SettingsStore
         PropertyNameCaseInsensitive = true
     };
 
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "ClickFlow",
-        "settings.json");
+    /// <summary>设置文件路径；环境变量 CLICKFLOW_SETTINGS_PATH 可覆盖（用于自动化测试时隔离用户配置）。</summary>
+    public static string DefaultPath
+    {
+        get
+        {
+            string? overridden = Environment.GetEnvironmentVariable("CLICKFLOW_SETTINGS_PATH");
+            if (!string.IsNullOrWhiteSpace(overridden))
+            {
+                try { return Path.GetFullPath(overridden.Trim()); }
+                catch { /* 非法覆盖路径时回退默认位置 */ }
+            }
+            return Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "ClickFlow",
+                "settings.json");
+        }
+    }
 
     /// <summary>加载设置；文件不存在或损坏时返回默认设置，不抛异常。</summary>
     public static AppSettings Load(string? path = null)

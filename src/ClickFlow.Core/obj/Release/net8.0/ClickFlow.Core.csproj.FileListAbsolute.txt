@@ -1,0 +1,10 @@
+D:\workbuddy_work\ClickFlow\src\ClickFlow.Core\bin\Release\net8.0\ClickFlow.Core.deps.json
+D:\workbuddy_work\ClickFlow\src\ClickFlow.Core\bin\Release\net8.0\ClickFlow.Core.dll
+D:\workbuddy_work\ClickFlow\src\ClickFlow.Core\obj\Release\net8.0\ClickFlow.Core.csproj.AssemblyReference.cache
+D:\workbuddy_work\ClickFlow\src\ClickFlow.Core\obj\Release\net8.0\ClickFlow.Core.GeneratedMSBuildEditorConfig.editorconfig
+D:\workbuddy_work\ClickFlow\src\ClickFlow.Core\obj\Release\net8.0\ClickFlow.Core.AssemblyInfoInputs.cache
+D:\workbuddy_work\ClickFlow\src\ClickFlow.Core\obj\Release\net8.0\ClickFlow.Core.AssemblyInfo.cs
+D:\workbuddy_work\ClickFlow\src\ClickFlow.Core\obj\Release\net8.0\ClickFlow.Core.csproj.CoreCompileInputs.cache
+D:\workbuddy_work\ClickFlow\src\ClickFlow.Core\obj\Release\net8.0\ClickFlow.Core.dll
+D:\workbuddy_work\ClickFlow\src\ClickFlow.Core\obj\Release\net8.0\refint\ClickFlow.Core.dll
+D:\workbuddy_work\ClickFlow\src\ClickFlow.Core\obj\Release\net8.0\ref\ClickFlow.Core.dll
